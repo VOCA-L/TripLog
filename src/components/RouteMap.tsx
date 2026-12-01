@@ -9,13 +9,14 @@ import { useUi } from '../state/ui';
 
 /**
  * Day route on a vector map: OpenFreeMap (free, no API key, no usage limits) rendered with MapLibre GL.
- * Colorful (liberty / fiord) or minimal grey (positron / dark) look, chosen in Settings, per light/dark theme.
+ * Colorful "liberty" (Google-Maps-like, in both themes) or minimal grey (positron / dark), chosen in Settings.
  * Stops are numbered in time order and joined by a dashed line, like the design reference.
  */
 
 const BASE = 'https://tiles.openfreemap.org/styles/';
 const STYLE = {
-  color: { light: `${BASE}liberty`, dark: `${BASE}fiord` }, // colorful streets, parks, water
+  // Google-Maps-like colors in both app themes (the user wants color even in dark mode).
+  color: { light: `${BASE}liberty`, dark: `${BASE}liberty` },
   minimal: { light: `${BASE}positron`, dark: `${BASE}dark` }, // quiet grey, Notion-like
 } as const;
 
