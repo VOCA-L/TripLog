@@ -20,7 +20,7 @@ const copyAll = (dir, ext) => {
   }
 };
 copyAll(join(bundle, 'nsis'), '.exe'); // installer (recommended)
-copyAll(join(bundle, 'msi'), '.msi'); // alternative installer (if built)
+copyAll(join(bundle, 'msi'), '.msi'); // alternative installer
 if (existsSync(join(bundle, 'nsis', 'latest.json'))) {
   cpSync(join(bundle, 'nsis', 'latest.json'), join(out, 'latest.json'));
   copied.push('latest.json');
@@ -37,6 +37,9 @@ const guide = `TripLog ${pkg.version}
 [처음 쓰는 사람]
 - 여행에 초대받았다면 초대받은 이메일과 같은 Google 계정으로 로그인하면 바로 쓸 수 있어요.
 - 초대 없이 로그인했다면 관리자가 승인할 때까지 "승인 대기" 화면이 나와요.
+
+[.msi 파일]
+- 회사 PC 등에서 .exe 설치가 막혀 있을 때 쓰는 대체 설치 파일이에요. 둘 중 하나만 설치하세요.
 
 [업데이트]
 - 0.1.3부터는 앱을 켜면 새 버전을 자동으로 확인해요. "지금 업데이트"만 누르면 돼요.

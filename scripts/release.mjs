@@ -54,15 +54,19 @@ run('npx tauri build', {
 const exeName = `TripLog_${version}_x64-setup.exe`;
 const nsisDir = join(root, 'src-tauri', 'target', 'release', 'bundle', 'nsis');
 const sig = readFileSync(join(nsisDir, `${exeName}.sig`), 'utf8').trim();
+const msiName = `TripLog_${version}_x64_en-US.msi`;
+const msiDir = join(root, 'src-tauri', 'target', 'release', 'bundle', 'msi');
+const msiSig = readFileSync(join(msiDir, `${msiName}.sig`), 'utf8').trim();
+const asset = (name) => `https://github.com/${repo}/releases/download/v${version}/${name}`;
 const latest = {
   version,
   notes,
   pub_date: new Date().toISOString(),
   platforms: {
-    'windows-x86_64': {
-      signature: sig,
-      url: `https://github.com/${repo}/releases/download/v${version}/${exeName}`,
-    },
+    // Installed with the .exe (default) → updates with the .exe; installed with the .msi → updates with the .msi.
+    'windows-x86_64': { signature: sig, url: asset(exeName) },
+    'windows-x86_64-nsis': { signature: sig, url: asset(exeName) },
+    'windows-x86_64-msi': { signature: msiSig, url: asset(msiName) },
   },
 };
 writeFileSync(join(nsisDir, 'latest.json'), JSON.stringify(latest, null, 2));
@@ -77,14 +81,14 @@ if (publish && !hasGh) {
 GitHub CLI(gh)가 없어서 업로드는 직접 해 주세요:
   1. https://github.com/${repo}/releases/new 열기
   2. Tag: v${version}  /  Title: TripLog ${version}
-  3. Release 폴더의 ${exeName} 와 latest.json 두 파일을 끌어다 놓기
+  3. Release 폴더의 ${exeName}, ${msiName}, latest.json 세 파일을 끌어다 놓기
   4. "Set as the latest release" 체크 → Publish release`);
 } else if (publish) {
   if (!repo) throw new Error('package.json에 "release": { "repo": "계정/저장소" }가 없어요.');
   const notesFile = join(nsisDir, 'notes.txt');
   writeFileSync(notesFile, notes);
   run(
-    `gh release create v${version} "${join(nsisDir, exeName)}" "${join(nsisDir, 'latest.json')}" ` +
+    `gh release create v${version} "${join(nsisDir, exeName)}" "${join(msiDir, msiName)}" "${join(nsisDir, 'latest.json')}" ` +
       `--repo ${repo} --title "TripLog ${version}" --notes-file "${notesFile}" --latest`,
   );
   console.log(`\n완료: https://github.com/${repo}/releases/tag/v${version}`);

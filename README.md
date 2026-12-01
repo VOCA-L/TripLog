@@ -43,6 +43,7 @@ firestore.rules  보안 규칙
 
 | 명령 | 설명 |
 |---|---|
+| `dev.bat` (더블클릭) | 개발용 데스크톱 창 한 번에 실행 (`web`, `demo` 옵션) |
 | `npm run dev` | 브라우저에서 개발 (http://localhost:1420) |
 | `npm run app:dev` | 데스크톱 앱 창으로 개발 (Rust 필요) |
 | `npm run app:build` | 설치 파일 만들기 → `Release/` 폴더에 설치 파일과 안내문 복사 |

@@ -88,6 +88,17 @@ cargo --version
 
 ## 5. 실행
 
+**가장 쉬운 방법: 프로젝트 폴더의 `dev.bat`을 더블클릭** → 데스크톱 창이 열립니다.
+처음이면 `npm install`도 알아서 하고, 이전 개발 서버가 남아 있으면 정리한 뒤 시작해요. 끄려면 검은 창에서 `Ctrl+C`.
+
+| 실행 | 열리는 것 |
+|---|---|
+| `dev.bat` (더블클릭) | 데스크톱 창, 실제 Firebase (`.env`) |
+| `dev.bat web` | 브라우저 <http://localhost:1420>, 실제 Firebase |
+| `dev.bat demo` | 브라우저 데모 (샘플 데이터, 저장 안 됨) |
+
+직접 명령으로 하려면:
+
 ```powershell
 npm install
 ```
