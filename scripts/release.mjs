@@ -71,7 +71,15 @@ writeFileSync(join(nsisDir, 'latest.json'), JSON.stringify(latest, null, 2));
 run('node scripts/copy-release.mjs');
 
 // 5. GitHub Release
-if (publish) {
+const hasGh = spawnSync('gh --version', { shell: true }).status === 0;
+if (publish && !hasGh) {
+  console.log(`
+GitHub CLI(gh)가 없어서 업로드는 직접 해 주세요:
+  1. https://github.com/${repo}/releases/new 열기
+  2. Tag: v${version}  /  Title: TripLog ${version}
+  3. Release 폴더의 ${exeName} 와 latest.json 두 파일을 끌어다 놓기
+  4. "Set as the latest release" 체크 → Publish release`);
+} else if (publish) {
   if (!repo) throw new Error('package.json에 "release": { "repo": "계정/저장소" }가 없어요.');
   const notesFile = join(nsisDir, 'notes.txt');
   writeFileSync(notesFile, notes);
