@@ -7,7 +7,13 @@
 - **백엔드**: Firebase **Spark(무료)** — Authentication(Google 로그인) + Cloud Firestore(실시간 DB)
 - 서버 코드 없음. 권한은 [`firestore.rules`](firestore.rules)가 서버에서 강제합니다.
 
-처음 설정은 [docs/SETUP.ko.md](docs/SETUP.ko.md)를 보세요. Firebase 설정 전에는 샘플 데이터로 **데모 모드**가 실행됩니다.
+문서:
+
+- [설정 가이드](docs/SETUP.ko.md): Firebase, Google 로그인, `.env`, 개발 도구, 문제 해결
+- [구조와 보안](docs/ARCHITECTURE.ko.md): 기술 선택, 데이터 구조, 역할, 보안 규칙, 무료 한도 설계, 지도
+- [배포와 자동 업데이트](docs/RELEASE.ko.md): `npm run release`, 서명 키, 공개 저장소 보안 점검
+
+ Firebase 설정 전에는 샘플 데이터로 **데모 모드**가 실행됩니다.
 
 ## 역할
 
