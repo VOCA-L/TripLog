@@ -9,13 +9,14 @@ import { useUi } from '../state/ui';
 
 /**
  * Day route on a vector map: OpenFreeMap (free, no API key, no usage limits) rendered with MapLibre GL.
- * Light theme uses the minimal "positron" style, dark theme the "dark" style.
+ * Colorful (liberty / fiord) or minimal grey (positron / dark) look, chosen in Settings, per light/dark theme.
  * Stops are numbered in time order and joined by a dashed line, like the design reference.
  */
 
+const BASE = 'https://tiles.openfreemap.org/styles/';
 const STYLE = {
-  light: 'https://tiles.openfreemap.org/styles/positron',
-  dark: 'https://tiles.openfreemap.org/styles/dark',
+  color: { light: `${BASE}liberty`, dark: `${BASE}fiord` }, // colorful streets, parks, water
+  minimal: { light: `${BASE}positron`, dark: `${BASE}dark` }, // quiet grey, Notion-like
 } as const;
 
 const DEFAULT_CENTER: [number, number] = [126.978, 37.5665]; // Seoul
@@ -80,6 +81,7 @@ export function RouteMap({
   height: number;
 }) {
   const theme = useUi((s) => s.theme);
+  const mapStyle = useUi((s) => s.mapStyle);
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<MlMap | null>(null);
   const markers = useRef<Marker[]>([]);
@@ -109,7 +111,7 @@ export function RouteMap({
     if (!el.current || map.current) return;
     const m = new maplibregl.Map({
       container: el.current,
-      style: STYLE[useUi.getState().theme],
+      style: STYLE[useUi.getState().mapStyle][useUi.getState().theme],
       center: DEFAULT_CENTER,
       zoom: 10,
       attributionControl: { compact: true },
@@ -164,8 +166,8 @@ export function RouteMap({
       firstTheme.current = false;
       return;
     }
-    map.current?.setStyle(STYLE[theme]);
-  }, [theme]);
+    map.current?.setStyle(STYLE[mapStyle][theme]);
+  }, [theme, mapStyle]);
 
   // Pins + route line, redrawn whenever the day's order, places or selection change.
   const stopsKey = stops.map((s) => `${s.id}:${s.place!.lat},${s.place!.lng}`).join('|');

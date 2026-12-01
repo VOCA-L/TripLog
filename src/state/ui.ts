@@ -2,6 +2,7 @@ import { create } from 'zustand';
 
 export type Theme = 'light' | 'dark';
 export type DbView = 'timeline' | 'table';
+export type MapStyle = 'color' | 'minimal';
 
 interface Toast {
   id: number;
@@ -14,6 +15,8 @@ interface UiState {
   peekOpen: boolean;
   /** Right panel width (px) and map height inside it (px); user-resizable, remembered. */
   peekWidth: number;
+  /** Map look: colorful streets map or the minimal grey one. */
+  mapStyle: MapStyle;
   mapHeight: number;
   dbView: DbView;
   /** Selected schedule day (ISO date or 'undated'). */
@@ -28,6 +31,7 @@ interface UiState {
   setSidebar: (open: boolean) => void;
   togglePeek: () => void;
   setPeekWidth: (w: number) => void;
+  setMapStyle: (s: MapStyle) => void;
   setMapHeight: (h: number) => void;
   setDbView: (v: DbView) => void;
   select: (itemId: string | null, day?: string | null) => void;
@@ -69,6 +73,7 @@ export const useUi = create<UiState>((set, get) => ({
   sidebarOpen: load('triplog.sidebar', true),
   peekOpen: load('triplog.peek', true),
   peekWidth: load('triplog.peekWidth', 440),
+  mapStyle: load<MapStyle>('triplog.mapStyle', 'color'),
   mapHeight: load('triplog.mapHeight', 360),
   dbView: 'timeline',
   activeDay: null,
@@ -96,6 +101,10 @@ export const useUi = create<UiState>((set, get) => ({
   setPeekWidth: (peekWidth) => {
     save('triplog.peekWidth', peekWidth);
     set({ peekWidth });
+  },
+  setMapStyle: (mapStyle) => {
+    save('triplog.mapStyle', mapStyle);
+    set({ mapStyle });
   },
   setMapHeight: (mapHeight) => {
     save('triplog.mapHeight', mapHeight);

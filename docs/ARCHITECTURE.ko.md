@@ -10,7 +10,7 @@
 | 화면 | React 18 + TypeScript + Tailwind CSS (Vite) | 목업(노션 스타일) 그대로 구현 |
 | 로그인 | Firebase Authentication (Google) | 무료. 데스크톱은 OAuth 루프백 + PKCE |
 | 데이터 / 실시간 | Cloud Firestore (Spark 무료) | 실시간 동기화, 오프라인 캐시, 서버에서 강제되는 보안 규칙 |
-| 지도 | MapLibre GL + OpenFreeMap 벡터 지도 | 무료, 키 없음, 사용량 제한 없음. 라이트(positron) / 다크(dark) 스타일, 한국어 지명 우선 (Google Maps Platform은 결제 계정 필수라 제외) |
+| 지도 | MapLibre GL + OpenFreeMap 벡터 지도 | 무료, 키 없음, 사용량 제한 없음. 컬러(liberty / fiord) 기본, 설정에서 미니멀(positron / dark) 선택, 한국어 지명 우선 (Google Maps Platform은 결제 계정 필수라 제외) |
 | 주소 검색 | OpenStreetMap Nominatim | 무료, 키 없음. 초당 1회 제한 준수, 결과 캐시 |
 | Google 지도 연결 | Google Maps URL 링크 | 무료, 키 없음. 장소 열기 / 하루 경로 길찾기 |
 | 자동 업데이트 | Tauri updater + GitHub Releases | 무료. 업데이트 파일은 개인 키로 서명 |

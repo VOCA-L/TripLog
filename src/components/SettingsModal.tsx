@@ -71,6 +71,25 @@ function General() {
           {ui.theme === 'light' ? '☀️ 라이트' : '🌙 다크'}
         </button>
       </Row>
+      <Row label="지도 스타일" desc="컬러: 도로·공원·물이 색으로 구분돼요. 미니멀: 회색 톤의 차분한 지도">
+        <div className="flex gap-1">
+          {(
+            [
+              ['color', '🗺️ 컬러'],
+              ['minimal', '⬜ 미니멀'],
+            ] as const
+          ).map(([key, label]) => (
+            <button
+              key={key}
+              onClick={() => ui.setMapStyle(key)}
+              className="field w-auto text-[12.5px] hover-bg"
+              style={ui.mapStyle === key ? { borderColor: 'var(--accent)', color: 'var(--accent)' } : undefined}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </Row>
       <VersionRow />
       {!demo && (
         <Row label="로그아웃" desc="이 기기에서 로그아웃합니다.">
