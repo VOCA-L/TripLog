@@ -12,6 +12,9 @@ interface UiState {
   theme: Theme;
   sidebarOpen: boolean;
   peekOpen: boolean;
+  /** Right panel width (px) and map height inside it (px); user-resizable, remembered. */
+  peekWidth: number;
+  mapHeight: number;
   dbView: DbView;
   /** Selected schedule day (ISO date or 'undated'). */
   activeDay: string | null;
@@ -24,6 +27,8 @@ interface UiState {
   toggleTheme: () => void;
   setSidebar: (open: boolean) => void;
   togglePeek: () => void;
+  setPeekWidth: (w: number) => void;
+  setMapHeight: (h: number) => void;
   setDbView: (v: DbView) => void;
   select: (itemId: string | null, day?: string | null) => void;
   setActiveDay: (day: string | null) => void;
@@ -63,6 +68,8 @@ export const useUi = create<UiState>((set, get) => ({
   theme: initialTheme,
   sidebarOpen: load('triplog.sidebar', true),
   peekOpen: load('triplog.peek', true),
+  peekWidth: load('triplog.peekWidth', 440),
+  mapHeight: load('triplog.mapHeight', 360),
   dbView: 'timeline',
   activeDay: null,
   selectedItemId: null,
@@ -85,6 +92,14 @@ export const useUi = create<UiState>((set, get) => ({
     const peekOpen = !get().peekOpen;
     save('triplog.peek', peekOpen);
     set({ peekOpen });
+  },
+  setPeekWidth: (peekWidth) => {
+    save('triplog.peekWidth', peekWidth);
+    set({ peekWidth });
+  },
+  setMapHeight: (mapHeight) => {
+    save('triplog.mapHeight', mapHeight);
+    set({ mapHeight });
   },
   setDbView: (dbView) => set({ dbView }),
   select: (selectedItemId, day) =>

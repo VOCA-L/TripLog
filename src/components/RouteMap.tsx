@@ -29,13 +29,24 @@ function pinIcon(n: number, selected: boolean) {
   });
 }
 
-export function RouteMap({ day, selectedId, onPick }: { day: DayGroup | undefined; selectedId: string | null; onPick: (id: string) => void }) {
+export function RouteMap({
+  day,
+  selectedId,
+  onPick,
+  height,
+}: {
+  day: DayGroup | undefined;
+  selectedId: string | null;
+  onPick: (id: string) => void;
+  height: number;
+}) {
   const theme = useUi((s) => s.theme);
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map | null>(null);
   const tiles = useRef<L.TileLayer | null>(null);
   const layer = useRef<L.LayerGroup | null>(null);
   const lastFitKey = useRef('');
+  const lastBounds = useRef<L.LatLngBounds | null>(null);
 
   const stops: Item[] = (day?.items ?? []).filter((i) => i.place);
   const routeUrl = googleMapsRouteUrl(stops.map((s) => s.place!));
@@ -49,7 +60,15 @@ export function RouteMap({ day, selectedId, onPick }: { day: DayGroup | undefine
     tiles.current = L.tileLayer(TILE_URL, { attribution: ATTRIBUTION, maxZoom: 19, className: 'triplog-tiles' }).addTo(map.current);
     layer.current = L.layerGroup().addTo(map.current);
     // The side panel animates its width; recompute size afterwards.
-    const ro = new ResizeObserver(() => map.current?.invalidateSize());
+    // When the panel or map is resized, keep the whole day's route in view.
+    let t: ReturnType<typeof setTimeout> | undefined;
+    const ro = new ResizeObserver(() => {
+      map.current?.invalidateSize();
+      clearTimeout(t);
+      t = setTimeout(() => {
+        if (map.current && lastBounds.current) map.current.fitBounds(lastBounds.current, { padding: [28, 28], maxZoom: 15 });
+      }, 150);
+    });
     ro.observe(el.current);
     return () => {
       ro.disconnect();
@@ -84,8 +103,9 @@ export function RouteMap({ day, selectedId, onPick }: { day: DayGroup | undefine
     const fitKey = `${day?.key}|${stopsKey}`;
     if (fitKey !== lastFitKey.current) {
       lastFitKey.current = fitKey;
+      lastBounds.current = latlngs.length ? L.latLngBounds(latlngs) : null;
       if (latlngs.length === 1) m.setView(latlngs[0], 15);
-      else if (latlngs.length > 1) m.fitBounds(L.latLngBounds(latlngs), { padding: [28, 28], maxZoom: 15 });
+      else if (latlngs.length > 1) m.fitBounds(lastBounds.current!, { padding: [28, 28], maxZoom: 15 });
     } else {
       const sel = stops.find((s) => s.id === selectedId);
       if (sel) m.panTo([sel.place!.lat, sel.place!.lng]);
@@ -96,7 +116,7 @@ export function RouteMap({ day, selectedId, onPick }: { day: DayGroup | undefine
   const missing = (day?.items.length ?? 0) - stops.length;
 
   return (
-    <div className="h-[260px] w-[360px] shrink-0 relative" style={{ backgroundColor: 'var(--map-bg)', borderBottom: '1px solid var(--border)' }}>
+    <div className="w-full shrink-0 relative" style={{ height, backgroundColor: 'var(--map-bg)' }}>
       <div ref={el} className="absolute inset-0" />
       <div className="absolute top-2.5 left-3 z-[500] flex items-center gap-1.5">
         <span

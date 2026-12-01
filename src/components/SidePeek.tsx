@@ -22,24 +22,79 @@ export function SidePeek({ trip, days, role }: Props) {
   const selected = days.flatMap((d) => d.items.map((item) => ({ day: d, item }))).find((r) => r.item.id === ui.selectedItemId);
   const mapDay = selected?.day ?? days.find((d) => d.key === ui.activeDay) ?? days[0];
 
+  const [dragging, setDragging] = useState<'width' | 'height' | null>(null);
+  const panelRef = useRef<HTMLElement>(null);
+
+  // Drag the left edge to resize the panel, or the bar under the map to resize the map.
+  const startDrag = (kind: 'width' | 'height') => (e: React.MouseEvent) => {
+    e.preventDefault();
+    setDragging(kind);
+    const onMove = (ev: MouseEvent) => {
+      if (kind === 'width') {
+        const max = Math.min(960, window.innerWidth - 520);
+        ui.setPeekWidth(Math.round(Math.max(320, Math.min(max, window.innerWidth - ev.clientX))));
+      } else {
+        const top = panelRef.current?.getBoundingClientRect().top ?? 0;
+        const total = panelRef.current?.clientHeight ?? window.innerHeight;
+        ui.setMapHeight(Math.round(Math.max(160, Math.min(total - 140, ev.clientY - top))));
+      }
+    };
+    const onUp = () => {
+      setDragging(null);
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', onUp);
+      document.body.style.cursor = '';
+      document.body.style.userSelect = '';
+    };
+    document.body.style.cursor = kind === 'width' ? 'col-resize' : 'row-resize';
+    document.body.style.userSelect = 'none';
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
+  };
+
   return (
     <aside
-      className="shrink-0 flex flex-col overflow-hidden transition-all duration-200"
+      ref={panelRef}
+      className={`shrink-0 flex flex-col overflow-hidden relative ${dragging ? '' : 'transition-[width] duration-200'}`}
       style={{
-        width: ui.peekOpen ? 360 : 0,
+        width: ui.peekOpen ? ui.peekWidth : 0,
         backgroundColor: 'var(--bg-canvas)',
         borderLeft: ui.peekOpen ? '1px solid var(--border)' : '0',
       }}
     >
-      <RouteMap day={mapDay} selectedId={ui.selectedItemId} onPick={(id) => ui.select(id, mapDay?.key)} />
-      <div className="flex-1 overflow-y-auto p-5 space-y-5 w-[360px]">
-        {selected ? (
-          <Inspector key={selected.item.id} trip={trip} day={selected.day} item={selected.item} days={days} role={role} />
-        ) : (
-          <div className="text-[13px] py-10 text-center" style={{ color: 'var(--text-muted)' }}>
-            일정을 선택하면 상세 내용을 편집할 수 있습니다.
-          </div>
-        )}
+      {ui.peekOpen && (
+        <div
+          onMouseDown={startDrag('width')}
+          onDoubleClick={() => ui.setPeekWidth(440)}
+          title="끌어서 패널 너비 조절 (더블클릭: 기본 크기)"
+          className="resize-handle-x absolute top-0 bottom-0 left-0 w-[8px] z-[600] cursor-col-resize select-none"
+          style={{ backgroundColor: dragging === 'width' ? 'var(--accent)' : undefined }}
+        />
+      )}
+      <div className="flex flex-col h-full" style={{ width: ui.peekWidth, minWidth: ui.peekWidth }}>
+        <RouteMap day={mapDay} selectedId={ui.selectedItemId} onPick={(id) => ui.select(id, mapDay?.key)} height={ui.mapHeight} />
+        <div
+          onMouseDown={startDrag('height')}
+          onDoubleClick={() => ui.setMapHeight(ui.mapHeight > 420 ? 360 : Math.round((panelRef.current?.clientHeight ?? 800) * 0.7))}
+          title="끌어서 지도 높이 조절 (더블클릭: 크게 / 기본)"
+          className="resize-handle-y h-[7px] shrink-0 cursor-row-resize flex items-center justify-center"
+          style={{
+            borderTop: '1px solid var(--border)',
+            borderBottom: '1px solid var(--border)',
+            backgroundColor: dragging === 'height' ? 'var(--accent-soft)' : 'var(--bg-sidebar)',
+          }}
+        >
+          <span className="w-8 h-[3px] rounded-full" style={{ backgroundColor: 'var(--border)' }} />
+        </div>
+        <div className="flex-1 overflow-y-auto p-5 space-y-5">
+          {selected ? (
+            <Inspector key={selected.item.id} trip={trip} day={selected.day} item={selected.item} days={days} role={role} />
+          ) : (
+            <div className="text-[13px] py-10 text-center" style={{ color: 'var(--text-muted)' }}>
+              일정을 선택하면 상세 내용을 편집할 수 있습니다.
+            </div>
+          )}
+        </div>
       </div>
     </aside>
   );

@@ -277,3 +277,10 @@ select.notion-inline-input option {
 [data-theme='dark'] .triplog-tiles {
   filter: invert(1) hue-rotate(180deg) grayscale(1) brightness(0.72) contrast(0.95);
 }
+
+.resize-handle-x:hover {
+  background-color: var(--accent-soft);
+}
+.resize-handle-y:hover span {
+  background-color: var(--text-muted) !important;
+}
