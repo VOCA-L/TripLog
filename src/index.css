@@ -244,38 +244,29 @@ select.notion-inline-input option {
 }
 }
 
-/* Leaflet map styling to match the Notion look */
-.leaflet-container {
-  font-family: inherit;
-  background: var(--map-bg);
-}
-.triplog-pin {
-  background: none;
-  border: none;
-}
-.leaflet-control-attribution {
-  font-size: 9px;
-  background: color-mix(in srgb, var(--bg-canvas) 80%, transparent) !important;
-  color: var(--text-muted);
-}
-.leaflet-control-attribution a {
-  color: var(--text-secondary);
-}
-.leaflet-bar a {
-  background: var(--bg-canvas);
-  color: var(--text-secondary);
-  border-color: var(--border);
-}
-.leaflet-tooltip {
-  font-family: inherit;
-  font-size: 11.5px;
-}
 
-.triplog-tiles {
-  filter: grayscale(1) contrast(0.92) brightness(1.04);
+/* MapLibre controls in the app's look */
+.maplibregl-map {
+  font-family: inherit;
 }
-[data-theme='dark'] .triplog-tiles {
-  filter: invert(1) hue-rotate(180deg) grayscale(1) brightness(0.72) contrast(0.95);
+.maplibregl-ctrl-group {
+  background: var(--bg-canvas) !important;
+  border: 1px solid var(--border);
+  box-shadow: none !important;
+}
+.maplibregl-ctrl-group button + button {
+  border-top-color: var(--border) !important;
+}
+[data-theme='dark'] .maplibregl-ctrl-icon {
+  filter: invert(1);
+}
+.maplibregl-ctrl-attrib {
+  background: color-mix(in srgb, var(--bg-canvas) 85%, transparent) !important;
+  color: var(--text-muted);
+  font-size: 10px;
+}
+.maplibregl-ctrl-attrib a {
+  color: var(--text-secondary);
 }
 
 .resize-handle-x:hover {

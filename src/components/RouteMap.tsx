@@ -1,5 +1,5 @@
-import L from 'leaflet';
-import 'leaflet/dist/leaflet.css';
+import maplibregl, { type LngLatBoundsLike, type Map as MlMap, type Marker } from 'maplibre-gl';
+import 'maplibre-gl/dist/maplibre-gl.css';
 import { useEffect, useRef } from 'react';
 import type { Item } from '../data/types';
 import type { DayGroup } from '../hooks/useTripData';
@@ -8,25 +8,64 @@ import { openExternal } from '../lib/openExternal';
 import { useUi } from '../state/ui';
 
 /**
- * Day route on a real map: OpenStreetMap tiles (free, no key; attribution required).
- * Tiles are shown in grayscale (and inverted in dark mode) to match the Notion-like design.
+ * Day route on a vector map: OpenFreeMap (free, no API key, no usage limits) rendered with MapLibre GL.
+ * Light theme uses the minimal "positron" style, dark theme the "dark" style.
  * Stops are numbered in time order and joined by a dashed line, like the design reference.
  */
 
-const TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
-const ATTRIBUTION = '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
+const STYLE = {
+  light: 'https://tiles.openfreemap.org/styles/positron',
+  dark: 'https://tiles.openfreemap.org/styles/dark',
+} as const;
 
-function pinIcon(n: number, selected: boolean) {
-  const size = selected ? 24 : 20;
-  return L.divIcon({
-    className: 'triplog-pin',
-    html: `<div style="width:${size}px;height:${size}px;border-radius:999px;display:flex;align-items:center;justify-content:center;
-      font:600 ${selected ? 11 : 10}px Pretendard,system-ui,sans-serif;
-      background:${selected ? 'var(--accent)' : 'var(--map-pin)'};color:${selected ? '#fff' : 'var(--map-pin-text)'};
-      box-shadow:0 0 0 ${selected ? 5 : 2}px ${selected ? 'var(--accent-soft)' : 'rgba(0,0,0,0.08)'}">${n}</div>`,
-    iconSize: [size, size],
-    iconAnchor: [size / 2, size / 2],
+const DEFAULT_CENTER: [number, number] = [126.978, 37.5665]; // Seoul
+const FIT = { padding: { top: 48, bottom: 60, left: 40, right: 56 }, maxZoom: 15, duration: 400 };
+
+const cssVar = (name: string, fallback: string) =>
+  getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
+
+/** Prefer Korean place names when the map data has them. */
+function localizeLabels(map: MlMap) {
+  for (const layer of map.getStyle().layers ?? []) {
+    if (layer.type !== 'symbol') continue;
+    if (!map.getLayoutProperty(layer.id, 'text-field')) continue;
+    map.setLayoutProperty(layer.id, 'text-field', ['coalesce', ['get', 'name:ko'], ['get', 'name']]);
+  }
+}
+
+function addRouteLayer(map: MlMap) {
+  if (map.getSource('route')) return;
+  map.addSource('route', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+  map.addLayer({
+    id: 'route',
+    type: 'line',
+    source: 'route',
+    layout: { 'line-cap': 'round', 'line-join': 'round' },
+    paint: { 'line-color': cssVar('--text-secondary', '#787774'), 'line-width': 2.5, 'line-dasharray': [1.5, 2] },
   });
+}
+
+function pinElement(n: number, selected: boolean, title: string) {
+  const el = document.createElement('div');
+  const size = selected ? 26 : 22;
+  el.className = 'triplog-pin';
+  el.title = `${n}. ${title}`;
+  el.textContent = String(n);
+  Object.assign(el.style, {
+    width: `${size}px`,
+    height: `${size}px`,
+    borderRadius: '999px',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    font: `600 ${selected ? 12 : 11}px Pretendard, system-ui, sans-serif`,
+    background: selected ? 'var(--accent)' : 'var(--map-pin)',
+    color: selected ? '#fff' : 'var(--map-pin-text)',
+    boxShadow: selected ? '0 0 0 6px var(--accent-soft), 0 2px 6px rgba(0,0,0,0.25)' : '0 1px 4px rgba(0,0,0,0.25)',
+    border: '2px solid var(--bg-canvas)',
+    cursor: 'pointer',
+  });
+  return el;
 }
 
 export function RouteMap({
@@ -42,83 +81,135 @@ export function RouteMap({
 }) {
   const theme = useUi((s) => s.theme);
   const el = useRef<HTMLDivElement>(null);
-  const map = useRef<L.Map | null>(null);
-  const tiles = useRef<L.TileLayer | null>(null);
-  const layer = useRef<L.LayerGroup | null>(null);
+  const map = useRef<MlMap | null>(null);
+  const markers = useRef<Marker[]>([]);
   const lastFitKey = useRef('');
-  const lastBounds = useRef<L.LatLngBounds | null>(null);
+  const lastBounds = useRef<LngLatBoundsLike | null>(null);
+  const route = useRef<[number, number][]>([]);
+  const onPickRef = useRef(onPick);
+  onPickRef.current = onPick;
 
   const stops: Item[] = (day?.items ?? []).filter((i) => i.place);
   const routeUrl = googleMapsRouteUrl(stops.map((s) => s.place!));
 
+  const drawRoute = () => {
+    const src = map.current?.getSource('route') as maplibregl.GeoJSONSource | undefined;
+    if (!src) return;
+    src.setData({
+      type: 'FeatureCollection',
+      features:
+        route.current.length > 1
+          ? [{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: route.current } }]
+          : [],
+    });
+  };
+
   // Create the map once.
   useEffect(() => {
     if (!el.current || map.current) return;
-    map.current = L.map(el.current, { zoomControl: false, attributionControl: true }).setView([37.5665, 126.978], 11);
-    L.control.zoom({ position: 'bottomright' }).addTo(map.current);
-    // Basemap (light/dark look comes from CSS filters on .triplog-tiles).
-    tiles.current = L.tileLayer(TILE_URL, { attribution: ATTRIBUTION, maxZoom: 19, className: 'triplog-tiles' }).addTo(map.current);
-    layer.current = L.layerGroup().addTo(map.current);
-    // The side panel animates its width; recompute size afterwards.
-    // When the panel or map is resized, keep the whole day's route in view.
+    const m = new maplibregl.Map({
+      container: el.current,
+      style: STYLE[useUi.getState().theme],
+      center: DEFAULT_CENTER,
+      zoom: 10,
+      attributionControl: { compact: true },
+      dragRotate: false,
+      pitchWithRotate: false,
+    });
+    m.touchZoomRotate.disableRotation();
+    m.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right');
+    // Runs on first load and after every light/dark style switch (setStyle drops custom layers).
+    const setup = () => {
+      if (!m.isStyleLoaded()) return;
+      if (m.getSource('route')) return; // already set up for this style
+      localizeLabels(m);
+      addRouteLayer(m);
+      drawRoute();
+    };
+    m.on('load', () => {
+      setup();
+      if (lastBounds.current) m.fitBounds(lastBounds.current, { ...FIT, duration: 0 });
+    });
+    m.on('styledata', setup);
+    m.on('style.load', setup);
+    m.on('idle', setup); // last resort: some style switches finish without a usable styledata event
+    map.current = m;
+    if (import.meta.env.DEV) (window as unknown as { __triplogMap?: MlMap }).__triplogMap = m;
+
+    // Keep the whole day's route in view when the panel or map is resized.
     let t: ReturnType<typeof setTimeout> | undefined;
     const ro = new ResizeObserver(() => {
-      map.current?.invalidateSize();
+      m.resize();
       clearTimeout(t);
       t = setTimeout(() => {
-        if (map.current && lastBounds.current) map.current.fitBounds(lastBounds.current, { padding: [28, 28], maxZoom: 15 });
+        if (lastBounds.current) m.fitBounds(lastBounds.current, { ...FIT, duration: 0 });
       }, 150);
     });
     ro.observe(el.current);
     return () => {
       ro.disconnect();
-      map.current?.remove();
+      markers.current.forEach((mk) => mk.remove());
+      markers.current = [];
+      m.remove();
       map.current = null;
-      tiles.current = null;
-      layer.current = null;
       lastFitKey.current = '';
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Light / dark map style.
+  const firstTheme = useRef(true);
+  useEffect(() => {
+    if (firstTheme.current) {
+      firstTheme.current = false;
+      return;
+    }
+    map.current?.setStyle(STYLE[theme]);
+  }, [theme]);
 
   // Pins + route line, redrawn whenever the day's order, places or selection change.
   const stopsKey = stops.map((s) => `${s.id}:${s.place!.lat},${s.place!.lng}`).join('|');
   useEffect(() => {
     const m = map.current;
-    const g = layer.current;
-    if (!m || !g) return;
-    g.clearLayers();
-    const latlngs = stops.map((s) => L.latLng(s.place!.lat, s.place!.lng));
-    if (latlngs.length > 1) {
-      L.polyline(latlngs, { color: getComputedStyle(document.documentElement).getPropertyValue('--text-muted').trim() || '#9B9A97', weight: 2, dashArray: '5 6' }).addTo(g);
-    }
-    stops.forEach((s, i) => {
-      L.marker([s.place!.lat, s.place!.lng], { icon: pinIcon(i + 1, s.id === selectedId), zIndexOffset: s.id === selectedId ? 1000 : 0 })
-        .bindTooltip(`${i + 1}. ${s.title}`, { direction: 'top', offset: [0, -10] })
-        .on('click', () => onPick(s.id))
-        .addTo(g);
+    if (!m) return;
+    markers.current.forEach((mk) => mk.remove());
+    markers.current = stops.map((s, i) => {
+      const elm = pinElement(i + 1, s.id === selectedId, s.title);
+      elm.addEventListener('click', (e) => {
+        e.stopPropagation();
+        onPickRef.current(s.id);
+      });
+      return new maplibregl.Marker({ element: elm }).setLngLat([s.place!.lng, s.place!.lat]).addTo(m);
     });
+    route.current = stops.map((s) => [s.place!.lng, s.place!.lat]);
+    drawRoute();
 
-    // Fit to the whole day when the day or its stops change; otherwise just pan to the selected stop.
+    // Fit to the whole day when the day or its stops change; otherwise glide to the selected stop.
     const fitKey = `${day?.key}|${stopsKey}`;
     if (fitKey !== lastFitKey.current) {
       lastFitKey.current = fitKey;
-      lastBounds.current = latlngs.length ? L.latLngBounds(latlngs) : null;
-      if (latlngs.length === 1) m.setView(latlngs[0], 15);
-      else if (latlngs.length > 1) m.fitBounds(lastBounds.current!, { padding: [28, 28], maxZoom: 15 });
+      if (route.current.length === 0) {
+        lastBounds.current = null;
+      } else {
+        const b = new maplibregl.LngLatBounds(route.current[0], route.current[0]);
+        route.current.forEach((c) => b.extend(c));
+        lastBounds.current = b;
+        if (route.current.length === 1) m.jumpTo({ center: route.current[0], zoom: 14 });
+        else m.fitBounds(b, { ...FIT, duration: 0 });
+      }
     } else {
       const sel = stops.find((s) => s.id === selectedId);
-      if (sel) m.panTo([sel.place!.lat, sel.place!.lng]);
+      if (sel) m.easeTo({ center: [sel.place!.lng, sel.place!.lat], duration: 400 });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [stopsKey, selectedId, day?.key, theme]);
+  }, [stopsKey, selectedId, day?.key]);
 
   const missing = (day?.items.length ?? 0) - stops.length;
 
   return (
     <div className="w-full shrink-0 relative" style={{ height, backgroundColor: 'var(--map-bg)' }}>
       <div ref={el} className="absolute inset-0" />
-      <div className="absolute top-2.5 left-3 z-[500] flex items-center gap-1.5">
+      <div className="absolute top-2.5 left-3 z-[5] flex items-center gap-1.5">
         <span
           className="text-[11px] font-medium px-2 py-0.5 rounded"
           style={{ backgroundColor: 'var(--bg-canvas)', border: '1px solid var(--border)', color: 'var(--text-secondary)' }}
@@ -138,7 +229,7 @@ export function RouteMap({
       {routeUrl && (
         <button
           onClick={() => void openExternal(routeUrl)}
-          className="absolute top-2.5 right-3 z-[500] text-[11px] font-medium px-2 py-0.5 rounded hover-bg"
+          className="absolute top-2.5 right-3 z-[5] text-[11px] font-medium px-2 py-0.5 rounded hover-bg"
           style={{ backgroundColor: 'var(--bg-canvas)', border: '1px solid var(--border)', color: 'var(--accent)' }}
           title="이 날의 동선을 Google 지도 길찾기로 열기"
         >
@@ -146,7 +237,7 @@ export function RouteMap({
         </button>
       )}
       {stops.length === 0 && (
-        <div className="absolute inset-0 z-[400] flex items-center justify-center pointer-events-none">
+        <div className="absolute inset-0 z-[4] flex items-center justify-center pointer-events-none">
           <span
             className="text-[11.5px] px-2.5 py-1 rounded"
             style={{ backgroundColor: 'var(--bg-canvas)', border: '1px solid var(--border)', color: 'var(--text-muted)' }}

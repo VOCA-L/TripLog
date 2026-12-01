@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { SettingsModal } from './components/SettingsModal';
 import { Toasts } from './components/Toasts';
 import { UpdateBanner } from './components/UpdateBanner';
+import { UpdateGate } from './components/UpdateGate';
 import { FirestoreRepo } from './data/firestoreRepo';
 import { DEMO_ME, MemoryRepo } from './data/memoryRepo';
 import { SessionContext, type Session } from './data/RepoContext';
@@ -125,7 +126,8 @@ function FirebaseApp() {
 export default function App() {
   return (
     <>
-      {isFirebaseConfigured ? <FirebaseApp /> : <DemoApp />}
+      {/* On launch: install a pending update first (with a progress screen), then start the app. */}
+      <UpdateGate>{isFirebaseConfigured ? <FirebaseApp /> : <DemoApp />}</UpdateGate>
       <Toasts />
       <UpdateBanner />
     </>

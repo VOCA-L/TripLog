@@ -9,7 +9,7 @@ type State =
   | { kind: 'downloading'; version: string; pct: number | null }
   | { kind: 'error'; message: string };
 
-/** Checks GitHub Releases for a newer signed version, at launch and every 6 hours. */
+/** Checks GitHub Releases for a newer signed version (every 6 hours while the app stays open, or on demand). */
 export async function checkForUpdate(): Promise<Update> {
   if (!isTauri()) return null;
   const { check } = await import('@tauri-apps/plugin-updater');
@@ -40,7 +40,7 @@ export function UpdateBanner() {
       return 'none' as const;
     };
     manualCheck = run;
-    void run();
+    // The launch check is done by UpdateGate; this banner covers apps left open for hours.
     const t = setInterval(run, 6 * 60 * 60 * 1000);
     return () => {
       clearInterval(t);
