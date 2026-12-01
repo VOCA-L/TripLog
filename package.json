@@ -1,0 +1,48 @@
+{
+  "name": "triplog",
+  "private": true,
+  "version": "0.1.3",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc -b",
+    "tauri": "tauri",
+    "app:dev": "tauri dev",
+    "app:build": "tauri build && node scripts/copy-release.mjs",
+    "test:rules": "firebase emulators:exec --only firestore --project demo-triplog \"node scripts/rules-test.mjs\"",
+    "release:copy": "node scripts/copy-release.mjs",
+    "release": "node scripts/release.mjs"
+  },
+  "dependencies": {
+    "@fabianlars/tauri-plugin-oauth": "^2.0.0",
+    "@tauri-apps/api": "^2.1.1",
+    "@tauri-apps/plugin-http": "^2.0.1",
+    "@tauri-apps/plugin-opener": "^2.2.0",
+    "@tauri-apps/plugin-process": "^2.4.0",
+    "@tauri-apps/plugin-updater": "^2.14.1",
+    "firebase": "^11.0.2",
+    "leaflet": "^1.9.4",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "zustand": "^5.0.1"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^4.0.1",
+    "@tauri-apps/cli": "^2.1.0",
+    "@types/leaflet": "^1.9.12",
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react": "^4.3.3",
+    "autoprefixer": "^10.4.20",
+    "firebase-tools": "^13.35.1",
+    "postcss": "^8.4.49",
+    "tailwindcss": "^3.4.15",
+    "typescript": "~5.6.3",
+    "vite": "^6.0.0"
+  },
+  "release": {
+    "repo": "VOCA-L/TripLog"
+  }
+}

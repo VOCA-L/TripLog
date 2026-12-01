@@ -1,0 +1,28 @@
+# ---- dependencies / build output ----
+node_modules
+dist
+src-tauri/target
+src-tauri/gen
+*.tsbuildinfo
+Release/
+
+# ---- secrets: NEVER commit ----
+.env
+.env.*
+!.env.example
+*OAuth*.txt
+*secret*
+*.key
+*.key.pub
+*.pem
+*.p12
+*.pfx
+
+# ---- local tooling / logs ----
+*.log
+firebase-debug.log
+firestore-debug.log
+.firebase
+.firebaserc
+.claude/
+.vscode/

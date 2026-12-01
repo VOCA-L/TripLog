@@ -1,0 +1,378 @@
+rules_version = '2';
+
+// TripLog security rules.
+//
+// Guarantees enforced by the server (not just the app):
+//  * A trip and everything under it is visible only to its members (memberUids).
+//  * Exactly one Manager per trip: `managerUid` is a single field and the manager is never
+//    listed in `editors` / `viewers`. Only the manager can change roles, remove members,
+//    hand over the Manager seat or delete the trip.
+//  * New people join only through an invite addressed to their verified Google email,
+//    and they get exactly the role written on the invite.
+//  * Editors (and the Manager) edit the schedule; Viewers can read, comment and vote.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ------------------------------------------------------------------ helpers
+    function signedIn() { return request.auth != null; }
+    function uid() { return request.auth.uid; }
+    function myEmail() { return request.auth.token.email.lower(); }
+    function verified() {
+      return signedIn()
+        && request.auth.token.email != null
+        && request.auth.token.email_verified == true;
+    }
+    // Approval gate: signing in is not enough. The project owner must approve each account
+    // (users/{uid}.status == 'approved') before it can read or write any trip data.
+    // This is what keeps strangers from using the owner's free Firebase quota.
+    function configPath() { return /databases/$(database)/documents/config/app; }
+    function accountPath(id) { return /databases/$(database)/documents/users/$(id); }
+    function approved() { return signedIn() && get(accountPath(uid())).data.status == 'approved'; }
+    function isOwner() { return signedIn() && get(configPath()).data.ownerUid == uid(); }
+
+    function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+
+    function tripPath(tripId) { return /databases/$(database)/documents/trips/$(tripId); }
+    function tripDoc(tripId) { return get(tripPath(tripId)); }
+    function isMemberOf(tripId) { return approved() && uid() in tripDoc(tripId).data.memberUids; }
+    function canEditTrip(tripId) {
+      let t = tripDoc(tripId).data;
+      return approved() && (t.managerUid == uid() || uid() in t.editors);
+    }
+
+    function invitePath(tripId) { return /databases/$(database)/documents/invites/$(tripId + '_' + myEmail()); }
+    function hasPendingInvite(tripId) {
+      return verified()
+        && exists(invitePath(tripId))
+        && get(invitePath(tripId)).data.status == 'pending';
+    }
+
+    function isShortString(v, max) { return v is string && v.size() <= max; }
+
+    // ------------------------------------------------------------------ trips
+    function validTrip(d) {
+      return d.keys().hasOnly(['title', 'emoji', 'startDate', 'endDate', 'timezoneNote', 'headcount',
+                               'managerUid', 'editors', 'viewers', 'memberUids', 'members',
+                               'createdAt', 'updatedAt'])
+        && isShortString(d.title, 200)
+        && isShortString(d.emoji, 16)
+        && isShortString(d.startDate, 10)
+        && isShortString(d.endDate, 10)
+        && isShortString(d.timezoneNote, 100)
+        && (d.headcount == null || (d.headcount is int && d.headcount > 0 && d.headcount <= 100))
+        && d.managerUid is string
+        && d.editors is list && d.viewers is list && d.memberUids is list
+        && d.memberUids.size() <= 50
+        && d.members is map
+        // The single Manager is never also an Editor/Viewer, and nobody holds two roles.
+        && !(d.managerUid in d.editors)
+        && !(d.managerUid in d.viewers)
+        && !d.editors.hasAny(d.viewers)
+        && d.managerUid in d.memberUids
+        && d.memberUids.hasAll(d.editors)
+        && d.memberUids.hasAll(d.viewers);
+    }
+
+    // Manager edits trip details, changes roles, or removes members.
+    // New members can never be added directly: they must accept an invite.
+    function managerEdit() {
+      let after = request.resource.data;
+      return resource.data.managerUid == uid()
+        && after.managerUid == uid()
+        && resource.data.memberUids.hasAll(after.memberUids)
+        && validTrip(after);
+    }
+
+    // Manager hands the seat to an existing member and becomes an Editor.
+    function managerTransfer() {
+      let after = request.resource.data;
+      return resource.data.managerUid == uid()
+        && after.managerUid != uid()
+        && after.managerUid in resource.data.memberUids
+        && changed().hasOnly(['managerUid', 'editors', 'viewers', 'updatedAt'])
+        && uid() in after.editors
+        && validTrip(after);
+    }
+
+    // Editors may change trip details only, never membership or roles.
+    function editorEdit() {
+      return uid() in resource.data.editors
+        && changed().hasOnly(['title', 'emoji', 'startDate', 'endDate', 'timezoneNote', 'headcount', 'updatedAt'])
+        && validTrip(request.resource.data);
+    }
+
+    // An invited person adds exactly themselves, with exactly the invited role.
+    function inviteeJoin(tripId) {
+      let after = request.resource.data;
+      let inv = get(invitePath(tripId)).data;
+      return hasPendingInvite(tripId)
+        && !(uid() in resource.data.memberUids)
+        && changed().hasOnly(['memberUids', 'editors', 'viewers', 'members', 'updatedAt'])
+        && after.memberUids == resource.data.memberUids.concat([uid()])
+        && after.members.diff(resource.data.members).affectedKeys().hasOnly([uid()])
+        && after.members[uid()].email == myEmail()
+        && (
+          (inv.role == 'editor'
+            && after.editors == resource.data.editors.concat([uid()])
+            && after.viewers == resource.data.viewers)
+          ||
+          (inv.role == 'viewer'
+            && after.viewers == resource.data.viewers.concat([uid()])
+            && after.editors == resource.data.editors)
+        )
+        && validTrip(after);
+    }
+
+    // A non-manager member removes only themselves.
+    function selfLeave() {
+      let after = request.resource.data;
+      return uid() in resource.data.memberUids
+        && uid() != resource.data.managerUid
+        && changed().hasOnly(['memberUids', 'editors', 'viewers', 'members', 'updatedAt'])
+        && after.memberUids == resource.data.memberUids.removeAll([uid()])
+        && after.editors == resource.data.editors.removeAll([uid()])
+        && after.viewers == resource.data.viewers.removeAll([uid()])
+        && !(uid() in after.members);
+    }
+
+    match /trips/{tripId} {
+      allow get: if approved() && (uid() in resource.data.memberUids || hasPendingInvite(tripId));
+      // Only "trips where I am a member" queries are allowed.
+      allow list: if approved() && uid() in resource.data.memberUids;
+
+      allow create: if approved()
+        && request.resource.data.managerUid == uid()
+        && request.resource.data.memberUids == [uid()]
+        && request.resource.data.editors.size() == 0
+        && request.resource.data.viewers.size() == 0
+        && request.resource.data.members.keys().hasOnly([uid()])
+        && validTrip(request.resource.data);
+
+      allow update: if approved()
+        && (managerEdit() || managerTransfer() || editorEdit() || inviteeJoin(tripId) || selfLeave());
+
+      allow delete: if approved() && resource.data.managerUid == uid();
+
+      // ---------------------------------------------------------------- items
+      function validItem(d) {
+        return d.keys().hasOnly(['date', 'order', 'start', 'end', 'category', 'title', 'memo', 'status',
+                                 'cost', 'assigneeUid', 'commentCount', 'mapPos', 'address', 'place',
+                                 'updatedBy', 'updatedAt'])
+          // address / place were added later, so older items may not have them.
+          && (!('address' in d) || isShortString(d.address, 300))
+          && (!('place' in d) || d.place == null
+              || (d.place.keys().hasOnly(['lat', 'lng', 'label'])
+                  && d.place.lat is number && d.place.lat >= -90 && d.place.lat <= 90
+                  && d.place.lng is number && d.place.lng >= -180 && d.place.lng <= 180
+                  && isShortString(d.place.label, 300)))
+          && (d.date == null || isShortString(d.date, 10))
+          && d.order is number
+          && isShortString(d.start, 5)
+          && isShortString(d.end, 5)
+          && d.category in ['move', 'stay', 'food', 'spot']
+          && isShortString(d.title, 300)
+          && isShortString(d.memo, 5000)
+          && d.status in ['예약완료', '확정', '결제필요', '검토중']
+          && d.cost is number && d.cost >= 0
+          && (d.assigneeUid == null || d.assigneeUid is string)
+          && d.commentCount is int
+          && d.updatedBy == uid();
+      }
+
+      match /items/{itemId} {
+        allow read: if isMemberOf(tripId);
+        allow create: if canEditTrip(tripId)
+          && validItem(request.resource.data)
+          && request.resource.data.commentCount == 0;
+        allow update: if
+          (canEditTrip(tripId)
+            && validItem(request.resource.data)
+            && request.resource.data.commentCount == resource.data.commentCount)
+          ||
+          // Any member (Viewers too) bumps the counter when posting a comment.
+          (isMemberOf(tripId)
+            && changed().hasOnly(['commentCount'])
+            && request.resource.data.commentCount == resource.data.commentCount + 1);
+        allow delete: if canEditTrip(tripId);
+
+        match /comments/{commentId} {
+          allow read: if isMemberOf(tripId);
+          allow create: if isMemberOf(tripId)
+            && request.resource.data.keys().hasOnly(['authorUid', 'authorName', 'text', 'createdAt'])
+            && request.resource.data.authorUid == uid()
+            && isShortString(request.resource.data.authorName, 100)
+            && request.resource.data.text is string
+            && request.resource.data.text.size() > 0
+            && request.resource.data.text.size() <= 2000;
+          allow delete: if canEditTrip(tripId) || (approved() && resource.data.authorUid == uid());
+        }
+      }
+
+      // ---------------------------------------------------------------- wishlist
+      match /wishlist/{wishId} {
+        allow read: if isMemberOf(tripId);
+        allow create: if canEditTrip(tripId)
+          && request.resource.data.keys().hasOnly(['title', 'category', 'cost', 'voters', 'createdBy', 'createdAt'])
+          && isShortString(request.resource.data.title, 300)
+          && request.resource.data.category in ['move', 'stay', 'food', 'spot']
+          && request.resource.data.cost is number
+          && request.resource.data.createdBy == uid()
+          && request.resource.data.voters == [uid()];
+        allow update: if
+          (canEditTrip(tripId)
+            && changed().hasOnly(['title', 'category', 'cost'])
+            && isShortString(request.resource.data.title, 300))
+          ||
+          // Every member can add or remove only their own vote.
+          (isMemberOf(tripId)
+            && changed().hasOnly(['voters'])
+            && (
+              (!(uid() in resource.data.voters)
+                && request.resource.data.voters == resource.data.voters.concat([uid()]))
+              ||
+              (request.resource.data.voters == resource.data.voters.removeAll([uid()]))
+            ));
+        allow delete: if canEditTrip(tripId);
+      }
+
+      // ---------------------------------------------------------------- presence
+      match /presence/{userId} {
+        allow read: if isMemberOf(tripId);
+        allow create, update: if isMemberOf(tripId)
+          && userId == uid()
+          && request.resource.data.keys().hasOnly(['name', 'color', 'editingItemId', 'lastSeen']);
+        allow delete: if approved() && (userId == uid() || tripDoc(tripId).data.managerUid == uid());
+      }
+    }
+
+    // ------------------------------------------------------------------ invites
+    // Document id is `{tripId}_{lowercase email}` so the rules can look an invite up directly.
+    function validNewInvite(inviteId) {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['tripId', 'tripTitle', 'tripEmoji', 'email', 'role', 'managerUid',
+                               'invitedByUid', 'invitedByName', 'status', 'createdAt'])
+        && d.managerUid == uid()
+        && d.invitedByUid == uid()
+        && tripDoc(d.tripId).data.managerUid == uid()
+        && d.email is string && d.email == d.email.lower() && d.email.size() <= 254
+        && inviteId == d.tripId + '_' + d.email
+        && d.role in ['editor', 'viewer']
+        && d.status == 'pending';
+    }
+
+    match /invites/{inviteId} {
+      function isInvitee() { return verified() && resource.data.email == myEmail(); }
+
+      // Invitees can see their own invites even before approval (used for auto-approval).
+      allow read: if signedIn() && (resource.data.managerUid == uid() || isInvitee());
+
+      allow create: if approved() && validNewInvite(inviteId);
+
+      allow update: if signedIn() && (
+        // Manager re-sends an invite (overwrites an old accepted/declined one).
+        (resource.data.managerUid == uid() && validNewInvite(inviteId))
+        ||
+        // Invitee answers. "accepted" only counts if they really joined in the same batch.
+        (isInvitee()
+          && resource.data.status == 'pending'
+          && changed().hasOnly(['status', 'acceptedUid'])
+          && (
+            request.resource.data.status == 'declined'
+            ||
+            (request.resource.data.status == 'accepted'
+              && request.resource.data.acceptedUid == uid()
+              && uid() in getAfter(tripPath(resource.data.tripId)).data.memberUids)
+          ))
+        ||
+        // Pending invites follow a Manager transfer.
+        (resource.data.managerUid == uid()
+          && changed().hasOnly(['managerUid'])
+          && getAfter(tripPath(resource.data.tripId)).data.managerUid == request.resource.data.managerUid)
+      );
+
+      allow delete: if approved() && resource.data.managerUid == uid();
+    }
+
+    // ------------------------------------------------------------------ usage
+    // Shared daily usage estimate (one doc per Pacific-time day). Every signed-in user can read it,
+    // and can only add to the counters in small steps, never lower or reset them.
+    function usageStep(field) {
+      let before = resource == null ? 0 : resource.data[field];
+      let after = request.resource.data[field];
+      return after is int && after >= before && after - before <= 50000;
+    }
+
+    match /usage/{day} {
+      allow read: if approved();
+      allow create, update: if approved()
+        && day.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && request.resource.data.keys().hasOnly(['reads', 'writes', 'deletes', 'updatedAt'])
+        && usageStep('reads')
+        && usageStep('writes')
+        && usageStep('deletes');
+    }
+
+    // ------------------------------------------------------------------ app config & accounts
+    // config/app is claimed once by the first person who sets up the app (the Firebase owner).
+    match /config/{docId} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && docId == 'app'
+        && !exists(configPath())
+        && request.resource.data.keys().hasOnly(['ownerUid', 'autoApproveInvited', 'createdAt'])
+        && request.resource.data.ownerUid == uid()
+        && request.resource.data.autoApproveInvited is bool;
+      allow update: if isOwner()
+        && changed().hasOnly(['autoApproveInvited'])
+        && request.resource.data.autoApproveInvited is bool;
+    }
+
+    function validAccount(d) {
+      return d.keys().hasOnly(['email', 'name', 'photoURL', 'status', 'viaInvite', 'requestedAt', 'decidedAt'])
+        && d.email == myEmail()
+        && isShortString(d.name, 100)
+        && d.status in ['pending', 'approved', 'blocked'];
+    }
+
+    // An account may approve itself only when the owner allows auto-approval
+    // and there is a pending invite to this verified email for the trip it names.
+    function approvedByInvite(d) {
+      return get(configPath()).data.autoApproveInvited == true
+        && d.viaInvite is string
+        && hasPendingInvite(d.viaInvite);
+    }
+
+    match /users/{userId} {
+      allow read: if signedIn() && (userId == uid() || isOwner());
+      allow list: if isOwner();
+
+      allow create: if verified()
+        && userId == uid()
+        && validAccount(request.resource.data)
+        && (
+          (request.resource.data.status == 'pending' && request.resource.data.viaInvite == null)
+          ||
+          (request.resource.data.status == 'approved'
+            // getAfter: the owner's account is created in the same batch that claims config/app.
+            && (getAfter(configPath()).data.ownerUid == uid() || approvedByInvite(request.resource.data)))
+        );
+
+      allow update: if
+        // The owner approves or blocks anyone except themselves.
+        (isOwner()
+          && userId != uid()
+          && changed().hasOnly(['status', 'decidedAt'])
+          && request.resource.data.status in ['pending', 'approved', 'blocked'])
+        ||
+        // A pending account approves itself through an invite (never a blocked one).
+        (verified()
+          && userId == uid()
+          && resource.data.status == 'pending'
+          && changed().hasOnly(['status', 'viaInvite', 'decidedAt'])
+          && request.resource.data.status == 'approved'
+          && approvedByInvite(request.resource.data));
+
+      allow delete: if isOwner() && userId != uid();
+    }
+  }
+}

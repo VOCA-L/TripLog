@@ -1,0 +1,342 @@
+import { useEffect, useRef, useState } from 'react';
+import { useSession } from '../data/RepoContext';
+import type { Category, Comment, Item, ItemStatus, Role, Trip } from '../data/types';
+import { CATEGORIES, STATUSES, canEdit } from '../data/types';
+import type { DayGroup } from '../hooks/useTripData';
+import { UNDATED } from '../hooks/useTripData';
+import { useSyncedField } from '../hooks/useSyncedField';
+import { relativeTime } from '../lib/dates';
+import { useUi } from '../state/ui';
+import { Avatar } from './Avatar';
+import { AddressField } from './AddressField';
+import { RouteMap } from './RouteMap';
+
+interface Props {
+  trip: Trip;
+  days: DayGroup[];
+  role: Role | null;
+}
+
+export function SidePeek({ trip, days, role }: Props) {
+  const ui = useUi();
+  const selected = days.flatMap((d) => d.items.map((item) => ({ day: d, item }))).find((r) => r.item.id === ui.selectedItemId);
+  const mapDay = selected?.day ?? days.find((d) => d.key === ui.activeDay) ?? days[0];
+
+  return (
+    <aside
+      className="shrink-0 flex flex-col overflow-hidden transition-all duration-200"
+      style={{
+        width: ui.peekOpen ? 360 : 0,
+        backgroundColor: 'var(--bg-canvas)',
+        borderLeft: ui.peekOpen ? '1px solid var(--border)' : '0',
+      }}
+    >
+      <RouteMap day={mapDay} selectedId={ui.selectedItemId} onPick={(id) => ui.select(id, mapDay?.key)} />
+      <div className="flex-1 overflow-y-auto p-5 space-y-5 w-[360px]">
+        {selected ? (
+          <Inspector key={selected.item.id} trip={trip} day={selected.day} item={selected.item} days={days} role={role} />
+        ) : (
+          <div className="text-[13px] py-10 text-center" style={{ color: 'var(--text-muted)' }}>
+            일정을 선택하면 상세 내용을 편집할 수 있습니다.
+          </div>
+        )}
+      </div>
+    </aside>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Inspector: borderless properties + comment thread
+// ---------------------------------------------------------------------------
+
+function Inspector({ trip, day, item, days, role }: { trip: Trip; day: DayGroup; item: Item; days: DayGroup[]; role: Role | null }) {
+  const { repo, me } = useSession();
+  const ui = useUi();
+  const editable = canEdit(role);
+  const save = (patch: Parameters<typeof repo.updateItem>[3]) =>
+    repo.updateItem(me, trip.id, item.id, patch).catch((e: Error) => ui.toast(`저장 실패: ${e.message}`));
+
+  const title = useSyncedField(item.title, (v) => save({ title: v }));
+  const memo = useSyncedField(item.memo, (v) => save({ memo: v }));
+  const cost = useSyncedField(String(item.cost), (v) => save({ cost: Math.max(0, Number(v) || 0) }));
+
+  // Tell others which item I'm editing while any field here has focus.
+  const focusCount = useRef(0);
+  const onFocus = () => {
+    if (focusCount.current++ === 0 && editable) void repo.setPresence(me, trip, item.id);
+  };
+  const onBlur = () => {
+    setTimeout(() => {
+      if (--focusCount.current === 0 && editable) void repo.setPresence(me, trip, null);
+    }, 0);
+  };
+  const wrap = <T extends { onFocus: () => void; onBlur: () => void }>(f: T) => ({
+    ...f,
+    onFocus: () => {
+      f.onFocus();
+      onFocus();
+    },
+    onBlur: () => {
+      f.onBlur();
+      onBlur();
+    },
+  });
+  const t = wrap(title);
+  const m = wrap(memo);
+  const c = wrap(cost);
+
+  const remove = async () => {
+    if (!confirm(`"${item.title}" 일정을 삭제할까요? 댓글도 함께 삭제됩니다.`)) return;
+    await repo.deleteItem(trip.id, item.id);
+    ui.select(null);
+    ui.toast('일정이 삭제되었습니다.');
+  };
+
+  return (
+    <>
+      <div>
+        <div className="flex items-center justify-between mb-2">
+          <span className="text-[11px] font-medium" style={{ color: 'var(--text-muted)' }}>
+            {day.short} · 상세 속성
+          </span>
+          {editable && (
+            <button onClick={remove} className="text-[11px] px-1.5 py-0.5 rounded hover-bg" style={{ color: 'var(--text-muted)' }}>
+              삭제
+            </button>
+          )}
+        </div>
+
+        <input
+          id="in-title"
+          disabled={!editable}
+          value={t.value}
+          onChange={(e) => t.onChange(e.target.value)}
+          onFocus={t.onFocus}
+          onBlur={t.onBlur}
+          maxLength={300}
+          className="notion-inline-input text-[17px] font-semibold -ml-1.5 mb-3"
+        />
+
+        <div className="space-y-1.5 text-[12.5px]">
+          <AddressField
+            key={item.id}
+            address={item.address}
+            place={item.place}
+            editable={editable}
+            onSave={(address, place) => save({ address, place })}
+            onFocus={onFocus}
+            onBlur={onBlur}
+          />
+          <Row label="날짜">
+            <select
+              disabled={!editable}
+              value={item.date ?? UNDATED}
+              onChange={(e) => {
+                const date = e.target.value === UNDATED ? null : e.target.value;
+                const target = days.find((d) => d.key === e.target.value);
+                const maxOrder = Math.max(0, ...(target?.items ?? []).map((i) => i.order));
+                void save({ date, order: maxOrder + 1000 });
+                ui.setActiveDay(e.target.value);
+              }}
+              className="notion-inline-input flex-1"
+            >
+              {days
+                .filter((d) => d.key !== UNDATED)
+                .map((d) => (
+                  <option key={d.key} value={d.key}>
+                    {d.short} · {d.label}
+                  </option>
+                ))}
+              <option value={UNDATED}>날짜 미정</option>
+            </select>
+          </Row>
+          <Row label="시간">
+            <div className="flex items-center gap-1 flex-1">
+              <input
+                type="time"
+                disabled={!editable}
+                value={item.start}
+                onChange={(e) => save(shiftStart(item.start, item.end, e.target.value))}
+                className="notion-inline-input tabular-nums w-auto"
+              />
+              <span style={{ color: 'var(--text-muted)' }}>-</span>
+              <input
+                type="time"
+                disabled={!editable}
+                value={item.end}
+                onChange={(e) => save({ end: e.target.value })}
+                className="notion-inline-input tabular-nums w-auto"
+              />
+            </div>
+          </Row>
+          <Row label="카테고리">
+            <select
+              disabled={!editable}
+              value={item.category}
+              onChange={(e) => save({ category: e.target.value as Category })}
+              className="notion-inline-input flex-1"
+            >
+              {Object.entries(CATEGORIES).map(([k, v]) => (
+                <option key={k} value={k}>
+                  {v.emoji} {v.label}
+                </option>
+              ))}
+            </select>
+          </Row>
+          <Row label="상태">
+            <select
+              disabled={!editable}
+              value={item.status}
+              onChange={(e) => save({ status: e.target.value as ItemStatus })}
+              className="notion-inline-input flex-1"
+            >
+              {STATUSES.map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+            </select>
+          </Row>
+          <Row label="담당">
+            <select
+              disabled={!editable}
+              value={item.assigneeUid ?? ''}
+              onChange={(e) => save({ assigneeUid: e.target.value || null })}
+              className="notion-inline-input flex-1"
+            >
+              <option value="">없음</option>
+              {trip.memberUids.map((uid) => (
+                <option key={uid} value={uid}>
+                  {uid === me.uid ? '나' : trip.members[uid]?.name ?? '알 수 없음'}
+                </option>
+              ))}
+            </select>
+          </Row>
+          <Row label="예상 비용">
+            <input
+              type="number"
+              step={1000}
+              min={0}
+              disabled={!editable}
+              value={c.value}
+              onChange={(e) => c.onChange(e.target.value)}
+              onFocus={c.onFocus}
+              onBlur={c.onBlur}
+              className="notion-inline-input tabular-nums flex-1"
+            />
+          </Row>
+          <div className="flex items-start pt-1">
+            <span className="w-20 shrink-0 pt-1" style={{ color: 'var(--text-muted)' }}>
+              메모
+            </span>
+            <textarea
+              rows={3}
+              disabled={!editable}
+              value={m.value}
+              onChange={(e) => m.onChange(e.target.value)}
+              onFocus={m.onFocus}
+              onBlur={m.onBlur}
+              maxLength={5000}
+              placeholder={editable ? '메모 입력...' : ''}
+              className="notion-inline-input flex-1 resize-none"
+            />
+          </div>
+        </div>
+        {!editable && (
+          <p className="text-[11.5px] mt-3" style={{ color: 'var(--text-muted)' }}>
+            Viewer 권한이라 일정은 볼 수만 있어요. 댓글은 남길 수 있습니다.
+          </p>
+        )}
+      </div>
+
+      <Comments trip={trip} item={item} />
+    </>
+  );
+}
+
+/** Changing the start keeps the duration, so the end time moves along with it. */
+function shiftStart(oldStart: string, oldEnd: string, start: string) {
+  const toMin = (t: string) => {
+    const [h, m] = (t || '').split(':').map(Number);
+    return (h || 0) * 60 + (m || 0);
+  };
+  if (!start || !oldStart || !oldEnd) return { start };
+  const dur = toMin(oldEnd) - toMin(oldStart);
+  if (dur <= 0) return { start };
+  const end = Math.min(toMin(start) + dur, 23 * 60 + 59);
+  return { start, end: `${String(Math.floor(end / 60)).padStart(2, '0')}:${String(end % 60).padStart(2, '0')}` };
+}
+
+function Row({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex items-center">
+      <span className="w-20 shrink-0" style={{ color: 'var(--text-muted)' }}>
+        {label}
+      </span>
+      {children}
+    </div>
+  );
+}
+
+/** Comments are fetched only for the selected item (keeps reads low). */
+function Comments({ trip, item }: { trip: Trip; item: Item }) {
+  const { repo, me } = useSession();
+  const ui = useUi();
+  const [comments, setComments] = useState<Comment[] | null>(null);
+  const [text, setText] = useState('');
+
+  useEffect(() => repo.watchComments(trip.id, item.id, setComments), [repo, trip.id, item.id]);
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const v = text.trim();
+    if (!v) return;
+    setText('');
+    await repo.addComment(me, trip.id, item.id, v).catch((err: Error) => ui.toast(`댓글 실패: ${err.message}`));
+  };
+
+  return (
+    <div className="pt-4 space-y-3" style={{ borderTop: '1px solid var(--border)' }}>
+      <div className="text-[11px] font-medium" style={{ color: 'var(--text-muted)' }}>
+        댓글 ({comments?.length ?? item.commentCount})
+      </div>
+      <div className="space-y-2.5">
+        {comments && comments.length === 0 && (
+          <div className="text-[12px]" style={{ color: 'var(--text-muted)' }}>
+            아직 댓글이 없습니다.
+          </div>
+        )}
+        {comments?.map((c) => {
+          const member = trip.members[c.authorUid];
+          return (
+            <div key={c.id} className="text-[12.5px] space-y-0.5">
+              <div className="flex items-center gap-1.5">
+                <Avatar name={member?.name ?? c.authorName} color={member?.color ?? 7} size={16} />
+                <span className="font-medium">{c.authorUid === me.uid ? '나' : member?.name ?? c.authorName}</span>
+                <span className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                  {relativeTime(c.createdAt)}
+                </span>
+              </div>
+              <p className="pl-5 leading-relaxed whitespace-pre-wrap break-words" style={{ color: 'var(--text-secondary)' }}>
+                {c.text}
+              </p>
+            </div>
+          );
+        })}
+      </div>
+      <form onSubmit={submit} className="flex items-center gap-1.5 pt-1">
+        <input
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          maxLength={2000}
+          placeholder="댓글 추가..."
+          className="notion-inline-input flex-1 text-[12.5px]"
+          style={{ border: '1px solid var(--border)' }}
+        />
+        <button type="submit" className="px-2.5 py-1 rounded text-[12px] font-medium hover-bg" style={{ color: 'var(--accent)' }}>
+          등록
+        </button>
+      </form>
+    </div>
+  );
+}

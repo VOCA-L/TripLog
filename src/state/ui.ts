@@ -1,0 +1,102 @@
+import { create } from 'zustand';
+
+export type Theme = 'light' | 'dark';
+export type DbView = 'timeline' | 'table';
+
+interface Toast {
+  id: number;
+  text: string;
+}
+
+interface UiState {
+  theme: Theme;
+  sidebarOpen: boolean;
+  peekOpen: boolean;
+  dbView: DbView;
+  /** Selected schedule day (ISO date or 'undated'). */
+  activeDay: string | null;
+  selectedItemId: string | null;
+  cmdOpen: boolean;
+  shareOpen: boolean;
+  settingsOpen: boolean;
+  toasts: Toast[];
+
+  toggleTheme: () => void;
+  setSidebar: (open: boolean) => void;
+  togglePeek: () => void;
+  setDbView: (v: DbView) => void;
+  select: (itemId: string | null, day?: string | null) => void;
+  setActiveDay: (day: string | null) => void;
+  setCmd: (open: boolean) => void;
+  setShare: (open: boolean) => void;
+  setSettings: (open: boolean) => void;
+  toast: (text: string) => void;
+  resetTripView: () => void;
+}
+
+// localStorage can be unavailable (private mode, cleared storage); always guard it.
+const load = <T,>(key: string, fallback: T): T => {
+  try {
+    const v = localStorage.getItem(key);
+    return v === null ? fallback : (JSON.parse(v) as T);
+  } catch {
+    return fallback;
+  }
+};
+const save = (key: string, value: unknown) => {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    /* ignore */
+  }
+};
+
+const initialTheme: Theme = load<Theme | null>('triplog.theme', null) ??
+  (typeof matchMedia !== 'undefined' && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+
+export const applyTheme = (t: Theme) => document.documentElement.setAttribute('data-theme', t);
+applyTheme(initialTheme);
+
+let toastSeq = 0;
+
+export const useUi = create<UiState>((set, get) => ({
+  theme: initialTheme,
+  sidebarOpen: load('triplog.sidebar', true),
+  peekOpen: load('triplog.peek', true),
+  dbView: 'timeline',
+  activeDay: null,
+  selectedItemId: null,
+  cmdOpen: false,
+  shareOpen: false,
+  settingsOpen: false,
+  toasts: [],
+
+  toggleTheme: () => {
+    const theme: Theme = get().theme === 'light' ? 'dark' : 'light';
+    applyTheme(theme);
+    save('triplog.theme', theme);
+    set({ theme });
+  },
+  setSidebar: (open) => {
+    save('triplog.sidebar', open);
+    set({ sidebarOpen: open });
+  },
+  togglePeek: () => {
+    const peekOpen = !get().peekOpen;
+    save('triplog.peek', peekOpen);
+    set({ peekOpen });
+  },
+  setDbView: (dbView) => set({ dbView }),
+  select: (selectedItemId, day) =>
+    set(day === undefined ? { selectedItemId } : { selectedItemId, activeDay: day }),
+  setActiveDay: (activeDay) => set({ activeDay }),
+  setCmd: (cmdOpen) => set({ cmdOpen }),
+  setShare: (shareOpen) => set({ shareOpen }),
+  setSettings: (settingsOpen) => set({ settingsOpen }),
+  toast: (text) => {
+    const id = ++toastSeq;
+    set({ toasts: [...get().toasts, { id, text }] });
+    setTimeout(() => set({ toasts: get().toasts.filter((t) => t.id !== id) }), 2200);
+  },
+  resetTripView: () => set({ selectedItemId: null, activeDay: null, dbView: 'timeline', cmdOpen: false, shareOpen: false }),
+}));

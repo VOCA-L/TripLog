@@ -1,0 +1,84 @@
+import type { Trip } from '../data/types';
+import { CATEGORIES } from '../data/types';
+import type { DayGroup } from '../hooks/useTripData';
+import { formatKRW } from '../lib/format';
+import { useUi } from '../state/ui';
+import { StatusPill } from './Pill';
+
+export function TableView({ trip, days }: { trip: Trip; days: DayGroup[] }) {
+  const ui = useUi();
+  const rows = days.flatMap((d) => d.items.map((item) => ({ day: d, item })));
+  const total = rows.reduce((a, r) => a + (Number(r.item.cost) || 0), 0);
+
+  // Per-status totals help spot what still needs paying.
+  const unpaid = rows.filter((r) => r.item.status === '결제필요').reduce((a, r) => a + r.item.cost, 0);
+
+  return (
+    <div className="space-y-3">
+      <div className="overflow-x-auto rounded-md" style={{ border: '1px solid var(--border)' }}>
+        <table className="w-full text-left border-collapse text-[13px]">
+          <thead>
+            <tr style={{ backgroundColor: 'var(--bg-sidebar)', color: 'var(--text-muted)', borderBottom: '1px solid var(--border)' }}>
+              <th className="py-2 px-3 font-medium w-20">일차</th>
+              <th className="py-2 px-3 font-medium">일정 / 장소</th>
+              <th className="py-2 px-3 font-medium w-24">상태</th>
+              <th className="py-2 px-3 font-medium w-20">담당</th>
+              <th className="py-2 px-3 font-medium text-right w-28">예상 비용</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(({ day, item }) => {
+              const active = item.id === ui.selectedItemId;
+              const assignee = item.assigneeUid ? trip.members[item.assigneeUid]?.name : undefined;
+              return (
+                <tr
+                  key={item.id}
+                  onClick={() => {
+                    ui.select(item.id, day.key);
+                    if (!ui.peekOpen) ui.togglePeek();
+                  }}
+                  className="cursor-pointer hover-bg"
+                  style={{ borderBottom: '1px solid var(--border)', backgroundColor: active ? 'var(--bg-active)' : undefined }}
+                >
+                  <td className="py-2 px-3 tabular-nums" style={{ color: 'var(--text-muted)' }}>
+                    {day.short}
+                  </td>
+                  <td className="py-2 px-3 font-medium">
+                    {CATEGORIES[item.category]?.emoji} {item.title || '제목 없음'}
+                  </td>
+                  <td className="py-2 px-3">
+                    <StatusPill status={item.status} />
+                  </td>
+                  <td className="py-2 px-3" style={{ color: 'var(--text-secondary)' }}>
+                    {assignee ?? '-'}
+                  </td>
+                  <td className="py-2 px-3 text-right tabular-nums">{formatKRW(item.cost)}</td>
+                </tr>
+              );
+            })}
+            {rows.length === 0 && (
+              <tr>
+                <td colSpan={5} className="py-6 text-center text-[12.5px]" style={{ color: 'var(--text-muted)' }}>
+                  아직 일정이 없습니다.
+                </td>
+              </tr>
+            )}
+          </tbody>
+          <tfoot>
+            <tr style={{ backgroundColor: 'var(--bg-sidebar)' }}>
+              <td colSpan={4} className="py-2 px-3 text-right text-[12px] font-medium" style={{ color: 'var(--text-muted)' }}>
+                합계 (총 {rows.length}건)
+              </td>
+              <td className="py-2 px-3 text-right font-semibold tabular-nums">{formatKRW(total)}</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+      {unpaid > 0 && (
+        <div className="text-[12px] text-right" style={{ color: 'var(--text-muted)' }}>
+          그중 결제 필요: <span className="tabular-nums font-medium" style={{ color: 'var(--pill-amber-text)' }}>{formatKRW(unpaid)}</span>
+        </div>
+      )}
+    </div>
+  );
+}

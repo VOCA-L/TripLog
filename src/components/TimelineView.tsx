@@ -1,0 +1,303 @@
+import { useState } from 'react';
+import { useSession } from '../data/RepoContext';
+import type { Item, Presence, Role, Trip } from '../data/types';
+import { CATEGORIES, canEdit } from '../data/types';
+import type { DayGroup } from '../hooks/useTripData';
+import { UNDATED } from '../hooks/useTripData';
+import { formatKRW, memberColor } from '../lib/format';
+import { orderAtEnd, orderBetween } from '../lib/order';
+import { useUi } from '../state/ui';
+import { Avatar } from './Avatar';
+import { IconGrip } from './Icons';
+import { StatusPill } from './Pill';
+
+interface Props {
+  trip: Trip;
+  days: DayGroup[];
+  role: Role | null;
+  online: Presence[];
+}
+
+type DropHint = { itemId: string; after: boolean } | null;
+
+const toMin = (t: string) => {
+  const [h, m] = (t || '0:0').split(':').map(Number);
+  return (h || 0) * 60 + (m || 0);
+};
+const toHHMM = (n: number) => `${String(Math.floor(n / 60)).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}`;
+
+export function TimelineView({ trip, days, role, online }: Props) {
+  const { repo, me } = useSession();
+  const ui = useUi();
+  const editable = canEdit(role);
+  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
+  const [drag, setDrag] = useState<{ itemId: string } | null>(null);
+  const [hint, setHint] = useState<DropHint>(null);
+
+  const editingBy = (itemId: string) => online.find((p) => p.editingItemId === itemId);
+
+  const addItem = async (day: DayGroup) => {
+    const id = await repo.addItem(me, trip.id, {
+      date: day.key === UNDATED ? null : day.key,
+      order: orderAtEnd(day.items.map((i) => i.order)),
+      start: '15:00',
+      end: '16:30',
+      category: 'spot',
+      title: '새 일정',
+      memo: '',
+      status: '검토중',
+      cost: 0,
+      assigneeUid: me.uid,
+      mapPos: null,
+      address: '',
+      place: null,
+    });
+    setCollapsed((c) => ({ ...c, [day.key]: false }));
+    ui.select(id, day.key);
+    if (!ui.peekOpen) ui.togglePeek();
+    setTimeout(() => document.getElementById('in-title')?.focus(), 60);
+  };
+
+  /**
+   * Days are sorted by time, so dropping an item between two others moves its time there:
+   * it starts when the previous stop ends (keeping its duration). Still one write.
+   */
+  const moveTo = async (day: DayGroup, targetId: string | null, after: boolean) => {
+    if (!drag) return;
+    const moved = days.flatMap((d) => d.items).find((i) => i.id === drag.itemId);
+    if (!moved) return;
+    const list = day.items.filter((i) => i.id !== drag.itemId);
+    let idx = targetId ? list.findIndex((i) => i.id === targetId) : list.length;
+    if (targetId && after) idx += 1;
+    const prev = list[idx - 1];
+    const next = list[idx];
+    const order = orderBetween(prev?.order, next?.order);
+    const date = day.key === UNDATED ? null : day.key;
+
+    const dur = Math.max(15, toMin(moved.end) - toMin(moved.start) || 60);
+    let start = toMin(moved.start);
+    if (prev?.end) start = toMin(prev.end);
+    else if (next?.start) start = Math.max(0, toMin(next.start) - dur);
+    start = Math.min(start, 23 * 60 + 45);
+    const end = Math.min(start + dur, 23 * 60 + 59);
+    const patch = { date, order, start: toHHMM(start), end: toHHMM(end) };
+    await repo.updateItem(me, trip.id, drag.itemId, patch);
+    ui.select(drag.itemId, day.key);
+    if (patch.start !== moved.start) ui.toast(`시간을 ${patch.start} - ${patch.end}(으)로 옮겼어요`);
+  };
+
+  return (
+    <div>
+      {days.map((day) => {
+        const subtotal = day.items.reduce((a, i) => a + (Number(i.cost) || 0), 0);
+        const isCollapsed = collapsed[day.key];
+        return (
+          <section key={day.key} id={`section-${day.key}`} className="mb-7 scroll-mt-4">
+            <div className="flex items-center justify-between py-1.5 mb-1" style={{ borderBottom: '1px solid var(--border)' }}>
+              <button
+                onClick={() => {
+                  setCollapsed((c) => ({ ...c, [day.key]: !c[day.key] }));
+                  ui.setActiveDay(day.key);
+                }}
+                className="flex items-center gap-1.5 text-[15px] font-semibold tracking-[-0.015em] px-1.5 py-0.5 -ml-1.5 rounded hover-bg"
+              >
+                <span
+                  className={`text-[11px] inline-block transition-transform ${isCollapsed ? '-rotate-90' : ''}`}
+                  style={{ color: 'var(--text-muted)' }}
+                >
+                  ▼
+                </span>
+                <span>
+                  {day.key === UNDATED ? day.label : `${day.short} · ${day.label}`}
+                </span>
+              </button>
+              <span className="text-[12px] tabular-nums" style={{ color: 'var(--text-muted)' }}>
+                소계 {formatKRW(subtotal)}
+              </span>
+            </div>
+
+            {!isCollapsed && (
+              <div className="space-y-0.5 pt-1">
+                {day.items.map((item) => (
+                  <Block
+                    key={item.id}
+                    item={item}
+                    trip={trip}
+                    selected={item.id === ui.selectedItemId}
+                    editor={editingBy(item.id)}
+                    editable={editable}
+                    dragging={drag?.itemId === item.id}
+                    hint={hint?.itemId === item.id ? (hint.after ? 'bottom' : 'top') : null}
+                    onClick={() => {
+                      ui.select(item.id, day.key);
+                      if (!ui.peekOpen) ui.togglePeek();
+                    }}
+                    onDragStart={() => setDrag({ itemId: item.id })}
+                    onDragEnd={() => {
+                      setDrag(null);
+                      setHint(null);
+                    }}
+                    onDragOver={(after) => drag && drag.itemId !== item.id && setHint({ itemId: item.id, after })}
+                    onDrop={(after) => {
+                      setHint(null);
+                      if (drag && drag.itemId !== item.id) void moveTo(day, item.id, after);
+                      setDrag(null);
+                    }}
+                  />
+                ))}
+
+                {day.items.length === 0 && (
+                  <div
+                    className="px-6 py-2 text-[12.5px] rounded-md"
+                    style={{
+                      color: 'var(--text-muted)',
+                      outline: drag ? '1px dashed var(--accent)' : undefined,
+                    }}
+                    onDragOver={(e) => editable && drag && e.preventDefault()}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      void moveTo(day, null, true);
+                      setDrag(null);
+                    }}
+                  >
+                    {drag ? '여기에 놓기' : '아직 일정이 없습니다.'}
+                  </div>
+                )}
+
+                {editable && (
+                  <button
+                    onClick={() => addItem(day)}
+                    onDragOver={(e) => drag && e.preventDefault()}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      void moveTo(day, null, true);
+                      setDrag(null);
+                    }}
+                    className="w-full text-left px-6 py-1.5 rounded-md text-[13px] hover-bg"
+                    style={{ color: 'var(--text-muted)' }}
+                  >
+                    + 새 일정 추가
+                  </button>
+                )}
+              </div>
+            )}
+          </section>
+        );
+      })}
+      {days.length === 0 && (
+        <div className="py-10 text-center text-[13px]" style={{ color: 'var(--text-muted)' }}>
+          위의 "기간"에서 여행 날짜를 정하면 일차별 타임라인이 만들어집니다.
+        </div>
+      )}
+    </div>
+  );
+}
+
+interface BlockProps {
+  item: Item;
+  trip: Trip;
+  selected: boolean;
+  editor: Presence | undefined;
+  editable: boolean;
+  dragging: boolean;
+  hint: 'top' | 'bottom' | null;
+  onClick: () => void;
+  onDragStart: () => void;
+  onDragEnd: () => void;
+  onDragOver: (after: boolean) => void;
+  onDrop: (after: boolean) => void;
+}
+
+function Block({ item, trip, selected, editor, editable, dragging, hint, ...h }: BlockProps) {
+  const cat = CATEGORIES[item.category] ?? CATEGORIES.spot;
+  const assignee = item.assigneeUid ? trip.members[item.assigneeUid] : undefined;
+  const isAfter = (e: React.DragEvent) => {
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    return e.clientY >= r.top + r.height / 2;
+  };
+
+  const cls = [
+    'notion-block flex items-start gap-2 px-1.5 py-2 cursor-pointer',
+    selected && 'is-selected',
+    editor && 'is-collab-editing',
+    dragging && 'is-dragging',
+    hint === 'top' && 'drag-over-top',
+    hint === 'bottom' && 'drag-over-bottom',
+  ]
+    .filter(Boolean)
+    .join(' ');
+
+  return (
+    <div
+      className={cls}
+      style={editor ? ({ '--collab-color': memberColor(editor.color) } as React.CSSProperties) : undefined}
+      draggable={editable}
+      onClick={h.onClick}
+      onDragStart={(e) => {
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/plain', item.id);
+        h.onDragStart();
+      }}
+      onDragEnd={h.onDragEnd}
+      onDragOver={(e) => {
+        if (!editable) return;
+        e.preventDefault();
+        h.onDragOver(isAfter(e));
+      }}
+      onDrop={(e) => {
+        if (!editable) return;
+        e.preventDefault();
+        e.stopPropagation();
+        h.onDrop(isAfter(e));
+      }}
+    >
+      {editor && (
+        <span
+          className="absolute top-1.5 right-2 text-[10px] font-medium px-1.5 py-0.5 rounded"
+          style={{ backgroundColor: 'var(--pill-purple-bg)', color: 'var(--pill-purple-text)' }}
+        >
+          {editor.name} 수정 중
+        </span>
+      )}
+
+      <div
+        className="drag-grip mt-0.5 shrink-0 px-0.5"
+        style={{ color: 'var(--text-muted)', cursor: editable ? 'grab' : 'default', visibility: editable ? undefined : 'hidden' }}
+        title="드래그하여 이동"
+      >
+        <IconGrip />
+      </div>
+
+      <div className="w-[88px] shrink-0 text-[12px] tabular-nums pt-0.5" style={{ color: 'var(--text-muted)' }}>
+        {item.start} - {item.end}
+      </div>
+
+      <div className="flex-1 min-w-0 pr-2">
+        <div className="flex items-center gap-1.5">
+          <span className="text-[13px] shrink-0">{cat.emoji}</span>
+          <span className="text-[14px] font-medium truncate">{item.title || '제목 없음'}</span>
+          <StatusPill status={item.status} />
+        </div>
+        <div className="text-[12.5px] truncate mt-0.5 pl-5" style={{ color: 'var(--text-secondary)' }}>
+          {item.memo || '메모 없음'}
+        </div>
+      </div>
+
+      <div className={`shrink-0 flex items-center gap-2.5 pt-0.5 ${editor ? 'mt-4' : ''}`}>
+        {item.commentCount > 0 && (
+          <span className="text-[11px] tabular-nums" style={{ color: 'var(--text-muted)' }}>
+            💬 {item.commentCount}
+          </span>
+        )}
+        <span className="text-[12px] tabular-nums" style={{ color: 'var(--text-secondary)' }}>
+          {formatKRW(item.cost)}
+        </span>
+        {assignee ? (
+          <Avatar name={assignee.name} color={assignee.color} size={20} title={`담당: ${assignee.name}`} />
+        ) : (
+          <span className="w-5 h-5" />
+        )}
+      </div>
+    </div>
+  );
+}
