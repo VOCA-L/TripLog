@@ -34,8 +34,13 @@ export function TopBar({ trip, role, online, itemTitle, onHome }: Props) {
             <IconMenu />
           </button>
         )}
-        <button onClick={onHome} className="px-1.5 py-0.5 rounded hover-bg" style={{ color: 'var(--text-secondary)' }}>
-          내 여행
+        <button
+          onClick={onHome}
+          title="내 여행 목록으로 돌아가기 (Alt+←)"
+          className="flex items-center gap-1 px-1.5 py-0.5 rounded hover-bg"
+          style={{ color: 'var(--text-secondary)' }}
+        >
+          <span aria-hidden>←</span> 내 여행
         </button>
         <span style={{ color: 'var(--text-muted)' }}>/</span>
         <span className="px-1.5 py-0.5 rounded font-medium truncate">

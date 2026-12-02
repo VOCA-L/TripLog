@@ -35,6 +35,32 @@ export function TripWorkspace({ tripId, onHome }: { tripId: string; onHome: () =
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [repo, me, tripId, isMember]);
 
+  // Back to the trip list: Alt+← or the mouse "back" side button (when no dialog is open).
+  useEffect(() => {
+    const canGoBack = () => {
+      const st = useUi.getState();
+      return !st.cmdOpen && !st.shareOpen && !st.settingsOpen;
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.altKey && e.key === 'ArrowLeft' && canGoBack()) {
+        e.preventDefault();
+        onHome();
+      }
+    };
+    const onMouse = (e: MouseEvent) => {
+      if (e.button === 3 && canGoBack()) {
+        e.preventDefault();
+        onHome();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('mouseup', onMouse);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('mouseup', onMouse);
+    };
+  }, [onHome]);
+
   // Ctrl+K / Cmd+K opens the quick find palette.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

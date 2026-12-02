@@ -12,7 +12,7 @@ function Frame({ icon, title, children, onSignOut }: { icon: string; title: stri
           {children}
         </div>
         <button onClick={onSignOut} className="text-[12.5px] px-3 py-1.5 rounded hover-bg" style={{ color: 'var(--text-muted)' }}>
-          다른 계정으로 로그인
+          ← 로그인 화면으로 (다른 계정으로 로그인)
         </button>
       </div>
     </div>

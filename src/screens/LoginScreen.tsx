@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { signInWithGoogle } from '../lib/auth';
+import { cancelSignIn, LoginCancelled, signInWithGoogle } from '../lib/auth';
 import { isTauri } from '../lib/env';
 
 export function LoginScreen() {
@@ -13,7 +13,7 @@ export function LoginScreen() {
       await signInWithGoogle();
     } catch (e) {
       const msg = (e as Error).message;
-      if (!/popup-closed|cancelled-popup/.test(msg)) setErr(msg);
+      if (!(e instanceof LoginCancelled) && !/popup-closed|cancelled-popup/.test(msg)) setErr(msg);
     } finally {
       setBusy(false);
     }
@@ -51,6 +51,16 @@ export function LoginScreen() {
           </svg>
           {busy ? (isTauri() ? '브라우저에서 로그인을 마쳐 주세요...' : '로그인 중...') : 'Google로 계속하기'}
         </button>
+
+        {busy && isTauri() && (
+          <button
+            onClick={cancelSignIn}
+            className="text-[12.5px] px-3 py-1.5 rounded hover-bg"
+            style={{ color: 'var(--text-secondary)' }}
+          >
+            ← 취소하고 돌아가기
+          </button>
+        )}
 
         {err && (
           <div className="text-[12.5px] text-left px-3 py-2 rounded-md" style={{ backgroundColor: 'var(--pill-amber-bg)', color: 'var(--pill-amber-text)' }}>

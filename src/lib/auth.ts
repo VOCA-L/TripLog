@@ -51,6 +51,18 @@ export async function signInWithGoogle(): Promise<void> {
 // Desktop loopback flow
 // ---------------------------------------------------------------------------
 
+/** Thrown when the user presses "취소" while the browser sign-in is open. */
+export class LoginCancelled extends Error {
+  constructor() {
+    super('로그인을 취소했어요.');
+  }
+}
+let cancelPending: (() => void) | null = null;
+/** Stops waiting for the browser sign-in (desktop) so the user can go back. */
+export function cancelSignIn() {
+  cancelPending?.();
+}
+
 const DONE_PAGE = `<!doctype html><html lang="ko"><meta charset="utf-8"><title>TripLog</title>
 <body style="font-family:system-ui,sans-serif;display:grid;place-items:center;height:100vh;margin:0;color:#37352F">
 <div style="text-align:center"><div style="font-size:40px">✅</div>
@@ -97,6 +109,10 @@ async function desktopGoogleLogin(): Promise<{ idToken: string; accessToken: str
   try {
     const codePromise = new Promise<string>((resolve, reject) => {
       const timer = setTimeout(() => reject(new Error('로그인 시간이 초과되었습니다. 다시 시도해 주세요.')), 5 * 60_000);
+      cancelPending = () => {
+        clearTimeout(timer);
+        reject(new LoginCancelled());
+      };
       onUrl((url) => {
         clearTimeout(timer);
         const params = new URL(url).searchParams;
@@ -140,6 +156,7 @@ async function desktopGoogleLogin(): Promise<{ idToken: string; accessToken: str
     }
     return { idToken: json.id_token, accessToken: json.access_token };
   } finally {
+    cancelPending = null;
     unlisten?.();
     cancel(port).catch(() => undefined);
   }
