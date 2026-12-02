@@ -73,7 +73,7 @@ export function TripWorkspace({ tripId, onHome }: { tripId: string; onHome: () =
     return () => window.removeEventListener('keydown', onKey);
   }, [ui]);
 
-  const totalCost = useMemo(() => items.reduce((a, i) => a + (Number(i.cost) || 0), 0), [items]);
+  const totalCost = useMemo(() => items.reduce((a, i) => a + (i.cancelled ? 0 : Number(i.cost) || 0), 0), [items]);
   const itemTitle = (id: string) => items.find((i) => i.id === id)?.title;
 
   if (trip === undefined) {

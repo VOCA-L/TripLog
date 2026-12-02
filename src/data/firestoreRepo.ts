@@ -95,6 +95,8 @@ const toItem = (s: Snap): Item => {
     mapPos: d.mapPos ?? null,
     address: d.address ?? '',
     place: d.place ?? null,
+    cancelled: d.cancelled ?? false,
+    cancelReason: d.cancelReason ?? '',
     updatedBy: d.updatedBy ?? '',
     updatedAt: millis(d.updatedAt),
   };

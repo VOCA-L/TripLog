@@ -93,6 +93,8 @@ export function CommandPalette({ trip, days, role, onHome }: { trip: Trip; days:
           mapPos: null,
           address: '',
           place: null,
+      cancelled: false,
+      cancelReason: '',
         });
         ui.select(id, day?.key ?? UNDATED);
         if (!ui.peekOpen) ui.togglePeek();

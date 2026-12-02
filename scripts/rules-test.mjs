@@ -109,6 +109,12 @@ await step('owner sets item address + map place', () =>
   updateDoc(itemRef, { address: '센소지 도쿄', place: { lat: 35.7148, lng: 139.7967, label: '센소지, 도쿄' }, updatedBy: OWNER.uid, updatedAt: serverTimestamp() }));
 await step('bad place is rejected', () =>
   updateDoc(itemRef, { place: { lat: 999, lng: 0, label: 'x' }, updatedBy: OWNER.uid, updatedAt: serverTimestamp() }), 'deny');
+await step('owner cancels item with a reason', () =>
+  updateDoc(itemRef, { cancelled: true, cancelReason: '현지 휴무', updatedBy: OWNER.uid, updatedAt: serverTimestamp() }));
+await step('bad cancel flag is rejected', () =>
+  updateDoc(itemRef, { cancelled: 'yes', updatedBy: OWNER.uid, updatedAt: serverTimestamp() }), 'deny');
+await step('owner restores cancelled item', () =>
+  updateDoc(itemRef, { cancelled: false, updatedBy: OWNER.uid, updatedAt: serverTimestamp() }));
 await step('owner clears place', () => updateDoc(itemRef, { place: null, updatedBy: OWNER.uid, updatedAt: serverTimestamp() }));
 await step('owner edits item', () => updateDoc(itemRef, { title: '수정', cost: 12000, updatedBy: OWNER.uid, updatedAt: serverTimestamp() }));
 await step('owner comments', async () => {

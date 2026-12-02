@@ -111,6 +111,8 @@ export function demoSeed() {
     mapPos,
     address: DEMO_PLACES[id]?.address ?? '',
     place: DEMO_PLACES[id]?.place ?? null,
+    cancelled: false,
+    cancelReason: '',
     updatedBy: assigneeUid,
     updatedAt: now - 30 * min,
   });

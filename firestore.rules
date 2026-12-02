@@ -161,7 +161,9 @@ service cloud.firestore {
       function validItem(d) {
         return d.keys().hasOnly(['date', 'order', 'start', 'end', 'category', 'title', 'memo', 'status',
                                  'cost', 'assigneeUid', 'commentCount', 'mapPos', 'address', 'place',
-                                 'updatedBy', 'updatedAt'])
+                                 'cancelled', 'cancelReason', 'updatedBy', 'updatedAt'])
+          && (!('cancelled' in d) || d.cancelled is bool)
+          && (!('cancelReason' in d) || isShortString(d.cancelReason, 500))
           // address / place were added later, so older items may not have them.
           && (!('address' in d) || isShortString(d.address, 300))
           && (!('place' in d) || d.place == null

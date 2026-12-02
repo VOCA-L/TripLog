@@ -27,6 +27,8 @@
   --pill-purple-text: #412454;
   --pill-gray-bg: #e3e2e0;
   --pill-gray-text: #32302c;
+  --pill-red-bg: #ffe2dd;
+  --pill-red-text: #5d1715;
 
   --map-bg: #f7f7f5;
   --map-grid: #efefed;
@@ -60,6 +62,8 @@
   --pill-purple-text: #dec9ed;
   --pill-gray-bg: #333333;
   --pill-gray-text: #c8c8c6;
+  --pill-red-bg: #522e2a;
+  --pill-red-text: #ffc8c0;
 
   --map-bg: #1f1f1f;
   --map-grid: #262626;

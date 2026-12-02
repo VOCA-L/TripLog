@@ -3,15 +3,15 @@ import { CATEGORIES } from '../data/types';
 import type { DayGroup } from '../hooks/useTripData';
 import { formatKRW } from '../lib/format';
 import { useUi } from '../state/ui';
-import { StatusPill } from './Pill';
+import { Pill, StatusPill } from './Pill';
 
 export function TableView({ trip, days }: { trip: Trip; days: DayGroup[] }) {
   const ui = useUi();
   const rows = days.flatMap((d) => d.items.map((item) => ({ day: d, item })));
-  const total = rows.reduce((a, r) => a + (Number(r.item.cost) || 0), 0);
+  const total = rows.reduce((a, r) => a + (r.item.cancelled ? 0 : Number(r.item.cost) || 0), 0);
 
   // Per-status totals help spot what still needs paying.
-  const unpaid = rows.filter((r) => r.item.status === '결제필요').reduce((a, r) => a + r.item.cost, 0);
+  const unpaid = rows.filter((r) => !r.item.cancelled && r.item.status === '결제필요').reduce((a, r) => a + r.item.cost, 0);
 
   return (
     <div className="space-y-3">
@@ -44,15 +44,17 @@ export function TableView({ trip, days }: { trip: Trip; days: DayGroup[] }) {
                     {day.short}
                   </td>
                   <td className="py-2 px-3 font-medium">
-                    {CATEGORIES[item.category]?.emoji} {item.title || '제목 없음'}
+                    <span className={item.cancelled ? 'line-through opacity-60' : ''}>
+                      {CATEGORIES[item.category]?.emoji} {item.title || '제목 없음'}
+                    </span>
                   </td>
                   <td className="py-2 px-3">
-                    <StatusPill status={item.status} />
+                    {item.cancelled ? <Pill tone="red">취소됨</Pill> : <StatusPill status={item.status} />}
                   </td>
                   <td className="py-2 px-3" style={{ color: 'var(--text-secondary)' }}>
                     {assignee ?? '-'}
                   </td>
-                  <td className="py-2 px-3 text-right tabular-nums">{formatKRW(item.cost)}</td>
+                  <td className={`py-2 px-3 text-right tabular-nums ${item.cancelled ? 'line-through opacity-50' : ''}`}>{formatKRW(item.cost)}</td>
                 </tr>
               );
             })}

@@ -54,6 +54,8 @@ export function Sidebar({ trip, days, wishes, role, totalCost, headcount, onHome
       mapPos: null,
       address: '',
       place: null,
+      cancelled: false,
+      cancelReason: '',
     });
     ui.select(id, date ?? UNDATED);
     ui.toast(`"${w.title}" → ${target?.short ?? '날짜 미정'}에 추가됨`);

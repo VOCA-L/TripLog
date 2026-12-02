@@ -115,6 +115,9 @@ function Inspector({ trip, day, item, days, role }: { trip: Trip; day: DayGroup;
   const title = useSyncedField(item.title, (v) => save({ title: v }));
   const memo = useSyncedField(item.memo, (v) => save({ memo: v }));
   const cost = useSyncedField(String(item.cost), (v) => save({ cost: Math.max(0, Number(v) || 0) }));
+  const reason = useSyncedField(item.cancelReason, (v) => save({ cancelReason: v }));
+  const [cancelling, setCancelling] = useState(false);
+  const [reasonDraft, setReasonDraft] = useState('');
 
   // Tell others which item I'm editing while any field here has focus.
   const focusCount = useRef(0);
@@ -157,15 +160,96 @@ function Inspector({ trip, day, item, days, role }: { trip: Trip; day: DayGroup;
             {day.short} · 상세 속성
           </span>
           {editable && (
-            <button
-              onClick={() => void remove()}
-              className="inspector-delete text-[12px] font-medium px-2.5 py-1 rounded"
-              title="이 일정 삭제 (Delete 키)"
-            >
-              🗑 일정 삭제
-            </button>
+            <div className="flex items-center gap-1.5">
+              {!item.cancelled && (
+                <button
+                  onClick={() => setCancelling(true)}
+                  className="text-[12px] font-medium px-2.5 py-1 rounded hover-bg"
+                  style={{ color: 'var(--text-secondary)', border: '1px solid var(--border)' }}
+                  title="일정을 지우지 않고 취소 표시 (취소선)"
+                >
+                  ⊘ 일정 취소
+                </button>
+              )}
+              <button
+                onClick={() => void remove()}
+                className="inspector-delete text-[12px] font-medium px-2.5 py-1 rounded"
+                title="이 일정 삭제 (Delete 키)"
+              >
+                🗑 일정 삭제
+              </button>
+            </div>
           )}
         </div>
+
+        {/* Cancel flow: write a reason, then confirm. Cancelled plans stay visible but leave the budget and route. */}
+        {cancelling && !item.cancelled && (
+          <div className="mb-3 p-3 rounded-md space-y-2" style={{ border: '1px solid var(--border)', backgroundColor: 'var(--bg-sidebar)' }}>
+            <div className="text-[12.5px] font-medium">이 일정을 취소할까요?</div>
+            <textarea
+              autoFocus
+              rows={2}
+              maxLength={500}
+              value={reasonDraft}
+              onChange={(e) => setReasonDraft(e.target.value)}
+              placeholder="취소 사유 (예: 현지 휴무, 일정 변경)"
+              className="field resize-none text-[12.5px]"
+            />
+            <div className="text-[11.5px]" style={{ color: 'var(--text-muted)' }}>
+              취소한 일정은 지워지지 않고 취소선으로 남아요. 예산 합계와 지도 동선에서는 빠져요.
+            </div>
+            <div className="flex justify-end gap-1.5">
+              <button onClick={() => setCancelling(false)} className="text-[12px] px-2.5 py-1 rounded hover-bg" style={{ color: 'var(--text-secondary)' }}>
+                닫기
+              </button>
+              <button
+                onClick={() => {
+                  void save({ cancelled: true, cancelReason: reasonDraft.trim() });
+                  setCancelling(false);
+                  ui.toast('일정을 취소했어요.');
+                }}
+                className="btn-primary text-[12px] px-3 py-1"
+              >
+                일정 취소하기
+              </button>
+            </div>
+          </div>
+        )}
+
+        {item.cancelled && (
+          <div className="mb-3 p-3 rounded-md space-y-2" style={{ backgroundColor: 'var(--pill-red-bg)', color: 'var(--pill-red-text)' }}>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[12.5px] font-semibold">⊘ 취소된 일정</span>
+              {editable && (
+                <button
+                  onClick={() => {
+                    void save({ cancelled: false });
+                    ui.toast('일정 취소를 되돌렸어요.');
+                  }}
+                  className="text-[11.5px] px-2 py-0.5 rounded"
+                  style={{ border: '1px solid currentColor' }}
+                >
+                  취소 되돌리기
+                </button>
+              )}
+            </div>
+            <div className="text-[12px]">
+              <span className="opacity-80">취소 사유</span>
+              <textarea
+                rows={2}
+                maxLength={500}
+                disabled={!editable}
+                value={reason.value}
+                onChange={(e) => reason.onChange(e.target.value)}
+                onFocus={reason.onFocus}
+                onBlur={reason.onBlur}
+                placeholder={editable ? '취소 사유를 적어 주세요' : '사유 없음'}
+                className="notion-inline-input resize-none mt-1"
+                style={{ color: 'inherit', backgroundColor: 'transparent' }}
+              />
+            </div>
+          </div>
+        )}
 
         <input
           id="in-title"

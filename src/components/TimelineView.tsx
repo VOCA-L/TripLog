@@ -9,7 +9,7 @@ import { orderAtEnd, orderBetween } from '../lib/order';
 import { useUi } from '../state/ui';
 import { Avatar } from './Avatar';
 import { IconGrip } from './Icons';
-import { StatusPill } from './Pill';
+import { Pill, StatusPill } from './Pill';
 import { askConfirm } from './ConfirmDialog';
 
 interface Props {
@@ -52,6 +52,8 @@ export function TimelineView({ trip, days, role, online }: Props) {
       mapPos: null,
       address: '',
       place: null,
+      cancelled: false,
+      cancelReason: '',
     });
     setCollapsed((c) => ({ ...c, [day.key]: false }));
     ui.select(id, day.key);
@@ -121,7 +123,7 @@ export function TimelineView({ trip, days, role, online }: Props) {
   return (
     <div>
       {days.map((day) => {
-        const subtotal = day.items.reduce((a, i) => a + (Number(i.cost) || 0), 0);
+        const subtotal = day.items.reduce((a, i) => a + (i.cancelled ? 0 : Number(i.cost) || 0), 0);
         const isCollapsed = collapsed[day.key];
         return (
           <section key={day.key} id={`section-${day.key}`} className="mb-7 scroll-mt-4">
@@ -300,18 +302,21 @@ function Block({ item, trip, selected, editor, editable, dragging, hint, ...h }:
         <IconGrip />
       </div>
 
-      <div className="w-[88px] shrink-0 text-[12px] tabular-nums pt-0.5" style={{ color: 'var(--text-muted)' }}>
+      <div
+        className={`w-[88px] shrink-0 text-[12px] tabular-nums pt-0.5 ${item.cancelled ? 'line-through' : ''}`}
+        style={{ color: 'var(--text-muted)' }}
+      >
         {item.start} - {item.end}
       </div>
 
-      <div className="flex-1 min-w-0 pr-2">
+      <div className="flex-1 min-w-0 pr-2" style={item.cancelled ? { opacity: 0.6 } : undefined}>
         <div className="flex items-center gap-1.5">
           <span className="text-[13px] shrink-0">{cat.emoji}</span>
-          <span className="text-[14px] font-medium truncate">{item.title || '제목 없음'}</span>
-          <StatusPill status={item.status} />
+          <span className={`text-[14px] font-medium truncate ${item.cancelled ? 'line-through' : ''}`}>{item.title || '제목 없음'}</span>
+          {item.cancelled ? <Pill tone="red">취소됨</Pill> : <StatusPill status={item.status} />}
         </div>
         <div className="text-[12.5px] truncate mt-0.5 pl-5" style={{ color: 'var(--text-secondary)' }}>
-          {item.memo || '메모 없음'}
+          {item.cancelled ? `취소 사유: ${item.cancelReason || '없음'}` : item.memo || '메모 없음'}
         </div>
       </div>
 
@@ -322,7 +327,11 @@ function Block({ item, trip, selected, editor, editable, dragging, hint, ...h }:
             💬 {item.commentCount}
           </span>
         )}
-        <span className="text-[12px] tabular-nums" style={{ color: 'var(--text-secondary)' }}>
+        <span
+          className={`text-[12px] tabular-nums ${item.cancelled ? 'line-through' : ''}`}
+          style={{ color: item.cancelled ? 'var(--text-muted)' : 'var(--text-secondary)' }}
+          title={item.cancelled ? '취소된 일정은 예산에서 빠져요' : undefined}
+        >
           {formatKRW(item.cost)}
         </span>
         {assignee ? (

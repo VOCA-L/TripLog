@@ -82,6 +82,9 @@ export interface Item {
   address: string;
   /** Map location picked from search results; null = not on the map. */
   place: Place | null;
+  /** Cancelled plans stay visible (struck through) but leave the budget and the route. */
+  cancelled: boolean;
+  cancelReason: string;
   updatedBy: string;
   updatedAt: number;
 }

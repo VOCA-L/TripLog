@@ -92,7 +92,7 @@ export function RouteMap({
   const onPickRef = useRef(onPick);
   onPickRef.current = onPick;
 
-  const stops: Item[] = (day?.items ?? []).filter((i) => i.place);
+  const stops: Item[] = (day?.items ?? []).filter((i) => i.place && !i.cancelled);
   const routeUrl = googleMapsRouteUrl(stops.map((s) => s.place!));
 
   const drawRoute = () => {
@@ -207,7 +207,7 @@ export function RouteMap({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stopsKey, selectedId, day?.key]);
 
-  const missing = (day?.items.length ?? 0) - stops.length;
+  const missing = (day?.items ?? []).filter((i) => !i.place && !i.cancelled).length;
 
   return (
     <div className="w-full shrink-0 relative" style={{ height, backgroundColor: 'var(--map-bg)' }}>
