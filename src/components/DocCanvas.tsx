@@ -125,7 +125,7 @@ export function DocCanvas({ trip, days, role, online, totalCost, headcount }: Pr
                 );
               })}
               <button
-                onClick={() => ui.setShare(true)}
+                onClick={() => ui.setShare(true, role === 'manager' ? 'invites' : 'members')}
                 className="text-[12px] px-1.5 py-0.5 rounded hover-bg"
                 style={{ color: 'var(--text-muted)' }}
               >

@@ -18,7 +18,7 @@ export function SettingsModal() {
   const sections: [Section, string][] = [
     ['general', '⚙️ 일반'],
     ['usage', '📊 사용량'],
-    ...(isOwner ? ([['access', '👥 사용자 승인']] as [Section, string][]) : []),
+    ...(isOwner ? ([['access', '🔐 사용자 승인']] as [Section, string][]) : []),
   ];
 
   return (
@@ -28,7 +28,20 @@ export function SettingsModal() {
           <div className="px-2 py-1.5 text-[11px] font-semibold" style={{ color: 'var(--text-muted)' }}>
             설정
           </div>
-          {sections.map(([key, label]) => (
+          {sections.map(([key, label]) => key === 'access' ? (
+            <div key={key}>
+              <div className="px-2 pt-3 pb-1 text-[10.5px] font-semibold" style={{ color: 'var(--text-muted)' }}>
+                앱 관리자 전용
+              </div>
+              <button
+                onClick={() => setSection(key)}
+                className="w-full text-left px-2 py-1.5 rounded-md text-[13px] hover-bg"
+                style={{ backgroundColor: section === key ? 'var(--bg-active)' : undefined, fontWeight: section === key ? 600 : 400 }}
+              >
+                {label}
+              </button>
+            </div>
+          ) : (
             <button
               key={key}
               onClick={() => setSection(key)}

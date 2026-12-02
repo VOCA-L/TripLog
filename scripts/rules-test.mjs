@@ -6,6 +6,7 @@ import {
   arrayUnion,
   collection,
   deleteDoc,
+  deleteField,
   doc,
   getDoc,
   getDocs,
@@ -201,6 +202,21 @@ await step('owner (Editor) cannot change roles in friend trip', () =>
   updateDoc(doc(o, 'trips', t2.id), { managerUid: OWNER.uid, editors: [FRIEND.uid], updatedAt: serverTimestamp() }), 'deny');
 await step('owner (Editor) cannot delete friend trip', () => deleteDoc(doc(o, 'trips', t2.id)), 'deny');
 await step('owner (Editor) edits friend trip title', () => updateDoc(doc(o, 'trips', t2.id), { title: '같이 수정', updatedAt: serverTimestamp() }));
+
+console.log('Role separation: app admin vs trip Manager');
+await step('Editor (app admin) cannot invite to friend trip', () =>
+  setDoc(doc(o, 'invites', `${t2.id}_someone@example.com`), {
+    tripId: t2.id, tripTitle: 'x', tripEmoji: 'x', email: 'someone@example.com', role: 'viewer', managerUid: OWNER.uid,
+    invitedByUid: OWNER.uid, invitedByName: OWNER.name, status: 'pending', createdAt: serverTimestamp(),
+  }), 'deny');
+await step('Editor (app admin) cannot remove the Manager', () =>
+  updateDoc(doc(o, 'trips', t2.id), { memberUids: [OWNER.uid], updatedAt: serverTimestamp() }), 'deny');
+await step('stranger (blocked) cannot read friend trip', () => getDoc(doc(s, 'trips', t2.id)), 'deny');
+await step('Manager (friend) removes the app admin from their trip', () =>
+  updateDoc(doc(f, 'trips', t2.id), {
+    memberUids: [FRIEND.uid], editors: [], [`members.${OWNER.uid}`]: deleteField(), updatedAt: serverTimestamp(),
+  }));
+await step('removed app admin can no longer read that trip', () => getDoc(doc(o, 'trips', t2.id)), 'deny');
 
 console.log('Late invite: signed in first (pending), invited afterwards');
 const LATE = { uid: 'late', email: 'late@example.com', name: 'Late' };

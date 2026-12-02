@@ -3,6 +3,7 @@ import { create } from 'zustand';
 export type Theme = 'light' | 'dark';
 export type DbView = 'timeline' | 'table';
 export type MapStyle = 'color' | 'minimal';
+export type ShareTab = 'members' | 'invites' | 'trip';
 
 interface Toast {
   id: number;
@@ -24,6 +25,7 @@ interface UiState {
   selectedItemId: string | null;
   cmdOpen: boolean;
   shareOpen: boolean;
+  shareTab: ShareTab;
   settingsOpen: boolean;
   toasts: Toast[];
 
@@ -37,7 +39,8 @@ interface UiState {
   select: (itemId: string | null, day?: string | null) => void;
   setActiveDay: (day: string | null) => void;
   setCmd: (open: boolean) => void;
-  setShare: (open: boolean) => void;
+  setShare: (open: boolean, tab?: ShareTab) => void;
+  setShareTab: (tab: ShareTab) => void;
   setSettings: (open: boolean) => void;
   toast: (text: string) => void;
   resetTripView: () => void;
@@ -80,6 +83,7 @@ export const useUi = create<UiState>((set, get) => ({
   selectedItemId: null,
   cmdOpen: false,
   shareOpen: false,
+  shareTab: 'members',
   settingsOpen: false,
   toasts: [],
 
@@ -115,7 +119,8 @@ export const useUi = create<UiState>((set, get) => ({
     set(day === undefined ? { selectedItemId } : { selectedItemId, activeDay: day }),
   setActiveDay: (activeDay) => set({ activeDay }),
   setCmd: (cmdOpen) => set({ cmdOpen }),
-  setShare: (shareOpen) => set({ shareOpen }),
+  setShare: (shareOpen, tab) => set(tab ? { shareOpen, shareTab: tab } : { shareOpen }),
+  setShareTab: (shareTab) => set({ shareTab }),
   setSettings: (settingsOpen) => set({ settingsOpen }),
   toast: (text) => {
     const id = ++toastSeq;

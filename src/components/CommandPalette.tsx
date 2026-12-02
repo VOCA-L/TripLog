@@ -50,7 +50,7 @@ export function CommandPalette({ trip, days, role, onHome }: { trip: Trip; days:
       }
     }
     if (!query || ['다크모드', '라이트모드', '테마', 'theme'].some((k) => k.includes(query))) out.push({ kind: 'theme' });
-    if (!query || ['공유', '초대', '멤버', 'share'].some((k) => k.includes(query))) out.push({ kind: 'share' });
+    if (!query || ['공유', '초대', '멤버', '관리', 'share'].some((k) => k.includes(query))) out.push({ kind: 'share' });
     if (!query || ['내 여행', '홈', 'home'].some((k) => k.includes(query))) out.push({ kind: 'home' });
     if (query && canEdit(role)) out.push({ kind: 'create', title: q.trim() });
     return out.slice(0, 60);
@@ -110,7 +110,7 @@ export function CommandPalette({ trip, days, role, onHome }: { trip: Trip; days:
       case 'theme':
         return ['🌓 라이트 / 다크 모드 전환', '설정'];
       case 'share':
-        return ['👥 멤버 및 초대', '공유'];
+        return [role === 'manager' ? '⚙ 여행 관리 (멤버·초대)' : '👥 멤버', '열기'];
       case 'home':
         return ['🏠 내 여행 목록', '이동'];
       case 'create':

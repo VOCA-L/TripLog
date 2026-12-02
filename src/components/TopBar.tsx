@@ -80,8 +80,12 @@ export function TopBar({ trip, role, online, itemTitle, onHome }: Props) {
           })}
         </div>
 
-        <button onClick={() => ui.setShare(true)} className="px-2 py-1 rounded text-[13px] font-medium hover-bg">
-          공유
+        <button
+          onClick={() => ui.setShare(true, 'members')}
+          className="px-2 py-1 rounded text-[13px] font-medium hover-bg"
+          title={role === 'manager' ? '멤버 초대, 역할 변경, 내보내기, 여행 삭제 (Manager 전용)' : '이 여행의 멤버 보기'}
+        >
+          {role === 'manager' ? '⚙ 여행 관리' : '👥 멤버'}
         </button>
         <button
           title="라이트/다크 모드 전환"
