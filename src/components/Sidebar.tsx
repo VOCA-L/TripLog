@@ -80,15 +80,13 @@ export function Sidebar({ trip, days, wishes, role, totalCost, headcount, onHome
       }}
     >
       <div className="h-11 px-3 flex items-center justify-between shrink-0">
-        {/* Inside a trip the top shows the tagline (the window title already says TripLog); click = back to my trips. */}
+        {/* Inside a trip the top shows "트립로그" (the window title already says TripLog); click = back to my trips. */}
         <button
           onClick={onHome}
           className="min-w-0 rounded px-1 -ml-1 hover-bg text-left leading-tight"
           title="내 여행 목록으로"
         >
-          <span className="block text-[11.5px] font-medium" style={{ color: 'var(--text-secondary)' }}>
-            당신을 위한, 우리를 위한 추억, 트립로그
-          </span>
+          <span className="block text-[14px] font-semibold">트립로그</span>
         </button>
         <div className="flex items-center gap-0.5">
           <button

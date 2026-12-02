@@ -67,13 +67,7 @@ export function TripsHome({ onOpen }: { onOpen: (tripId: string) => void }) {
     <div className="h-screen flex flex-col">
       <header className="h-11 shrink-0 flex items-center justify-between px-4" style={{ borderBottom: '1px solid var(--border)' }}>
         <div className="flex items-center gap-2">
-          <div
-            className="w-5 h-5 rounded flex items-center justify-center text-[11px] font-bold"
-            style={{ backgroundColor: 'var(--text-primary)', color: 'var(--bg-canvas)' }}
-          >
-            T
-          </div>
-          <span className="text-[13.5px] font-semibold">TripLog</span>
+          {/* Left empty on purpose: the window title bar already shows the logo and TripLog. */}
           {demo && (
             <span className="text-[11px] px-1.5 py-0.5 rounded" style={{ backgroundColor: 'var(--pill-amber-bg)', color: 'var(--pill-amber-text)' }}>
               데모 모드
@@ -98,8 +92,8 @@ export function TripsHome({ onOpen }: { onOpen: (tripId: string) => void }) {
         </div>
       </header>
 
-      <main className="flex-1 overflow-y-auto px-6 sm:px-12 py-10">
-        <div className="max-w-[880px] mx-auto space-y-10">
+      <main className="flex-1 overflow-y-auto px-6 sm:px-12 py-10 flex flex-col">
+        <div className="max-w-[880px] w-full mx-auto space-y-10">
           {demo && (
             <div className="text-[12.5px] leading-relaxed px-3 py-2.5 rounded-md" style={{ backgroundColor: 'var(--bg-sidebar)', color: 'var(--text-secondary)' }}>
               Firebase가 아직 연결되지 않아 <b>데모 모드</b>로 실행 중입니다. 화면과 기능을 둘러볼 수 있지만 데이터는 저장되지 않고,
@@ -205,6 +199,18 @@ export function TripsHome({ onOpen }: { onOpen: (tripId: string) => void }) {
               })}
             </div>
           </section>
+        </div>
+
+        {/* Tagline in the empty space below the trips */}
+        <div className="flex-1 min-h-[160px] flex items-center justify-center py-10 select-none">
+          <p
+            className="text-center text-[26px] sm:text-[30px] font-bold tracking-[-0.02em] leading-snug"
+            style={{ color: 'var(--text-muted)' }}
+          >
+            당신을 위한, 우리를 위한
+            <br />
+            트립로그
+          </p>
         </div>
       </main>
 
