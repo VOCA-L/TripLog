@@ -1,6 +1,8 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useSession } from '../data/RepoContext';
-import type { AccountStatus, UserAccount } from '../data/types';
+import type { AccountStatus, Trip, UserAccount } from '../data/types';
+import { roleOf } from '../data/types';
+import { formatTripPeriod } from '../lib/dates';
 import { relativeTime } from '../lib/dates';
 import { openExternal } from '../lib/openExternal';
 import { SPARK_LIMITS, nextQuotaReset, usage, type UsageDay } from '../lib/usage';
@@ -9,7 +11,7 @@ import { Modal } from './Modal';
 import { runManualUpdateCheck } from './UpdateBanner';
 import { isTauri } from '../lib/env';
 
-type Section = 'general' | 'usage' | 'access';
+type Section = 'general' | 'usage' | 'access' | 'trips';
 
 export function SettingsModal() {
   const ui = useUi();
@@ -18,7 +20,12 @@ export function SettingsModal() {
   const sections: [Section, string][] = [
     ['general', '⚙️ 일반'],
     ['usage', '📊 사용량'],
-    ...(isOwner ? ([['access', '🔐 사용자 승인']] as [Section, string][]) : []),
+    ...(isOwner
+      ? ([
+          ['access', '🔐 사용자 승인'],
+          ['trips', '🗂 전체 여행'],
+        ] as [Section, string][])
+      : []),
   ];
 
   return (
@@ -28,20 +35,13 @@ export function SettingsModal() {
           <div className="px-2 py-1.5 text-[11px] font-semibold" style={{ color: 'var(--text-muted)' }}>
             설정
           </div>
-          {sections.map(([key, label]) => key === 'access' ? (
+          {sections.map(([key, label]) => (
             <div key={key}>
-              <div className="px-2 pt-3 pb-1 text-[10.5px] font-semibold" style={{ color: 'var(--text-muted)' }}>
-                앱 관리자 전용
-              </div>
-              <button
-                onClick={() => setSection(key)}
-                className="w-full text-left px-2 py-1.5 rounded-md text-[13px] hover-bg"
-                style={{ backgroundColor: section === key ? 'var(--bg-active)' : undefined, fontWeight: section === key ? 600 : 400 }}
-              >
-                {label}
-              </button>
-            </div>
-          ) : (
+              {key === 'access' && (
+                <div className="px-2 pt-3 pb-1 text-[10.5px] font-semibold" style={{ color: 'var(--text-muted)' }}>
+                  앱 관리자 전용
+                </div>
+              )}
             <button
               key={key}
               onClick={() => setSection(key)}
@@ -53,6 +53,7 @@ export function SettingsModal() {
             >
               {label}
             </button>
+            </div>
           ))}
         </nav>
         <div className="flex-1 min-w-0 overflow-y-auto p-6 relative">
@@ -63,7 +64,15 @@ export function SettingsModal() {
           >
             ✕
           </button>
-          {section === 'general' ? <General /> : section === 'access' && isOwner ? <AccessPage /> : <UsagePage />}
+          {section === 'general' ? (
+            <General />
+          ) : section === 'access' && isOwner ? (
+            <AccessPage />
+          ) : section === 'trips' && isOwner ? (
+            <AllTripsPage />
+          ) : (
+            <UsagePage />
+          )}
         </div>
       </div>
     </Modal>
@@ -404,6 +413,98 @@ function AccessPage() {
           </div>
         ),
       )}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Owner only: every trip, with delete (no invites / member changes here — that's each trip's Manager)
+// ---------------------------------------------------------------------------
+
+function AllTripsPage() {
+  const { repo, me } = useSession();
+  const ui = useUi();
+  const [trips, setTrips] = useState<Trip[] | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+
+  useEffect(() => repo.watchAllTrips(setTrips, (e) => setErr(e.message)), [repo]);
+
+  const remove = async (t: Trip) => {
+    const manager = t.members[t.managerUid];
+    const ok = confirm(
+      `"${t.title || '제목 없음'}" 여행을 삭제할까요?
+` +
+        `Manager: ${manager?.name ?? '알 수 없음'} (${manager?.email ?? ''}) · 멤버 ${t.memberUids.length}명
+
+` +
+        '모든 멤버에게서 사라지고 되돌릴 수 없어요.',
+    );
+    if (!ok) return;
+    setBusy(t.id);
+    setErr(null);
+    try {
+      // As the trip's Manager we can clean up everything; otherwise remove the trip and its invites.
+      if (t.managerUid === me.uid) await repo.deleteTrip(t);
+      else await repo.adminDeleteTrip(t);
+      ui.toast('여행을 삭제했어요.');
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  return (
+    <div className="space-y-5">
+      <div>
+        <h2 className="text-[16px] font-semibold">전체 여행</h2>
+        <p className="text-[12.5px] mt-1 leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
+          이 TripLog의 모든 여행이에요. 앱 관리자는 여행을 <b>삭제</b>할 수 있어요.
+          초대, 멤버 변경, 일정 열람은 각 여행의 Manager와 멤버만 할 수 있어요.
+        </p>
+      </div>
+
+      {err && (
+        <div className="text-[12px] px-2.5 py-1.5 rounded" style={{ backgroundColor: 'var(--pill-amber-bg)', color: 'var(--pill-amber-text)' }}>
+          {err}
+        </div>
+      )}
+      {trips === null && <div className="text-[12.5px]" style={{ color: 'var(--text-muted)' }}>불러오는 중...</div>}
+      {trips?.length === 0 && <div className="text-[12.5px]" style={{ color: 'var(--text-muted)' }}>아직 여행이 없어요.</div>}
+
+      <div className="space-y-0.5">
+        {trips?.map((t) => {
+          const manager = t.members[t.managerUid];
+          const myRole = roleOf(t, me.uid);
+          return (
+            <div key={t.id} className="flex items-center gap-3 px-2 py-2 rounded-md hover-bg">
+              <span className="text-[20px] shrink-0">{t.emoji}</span>
+              <div className="flex-1 min-w-0">
+                <div className="text-[13px] font-medium truncate">
+                  {t.title || '제목 없음'}
+                  {myRole && (
+                    <span className="ml-1.5 text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                      (내가 {myRole === 'manager' ? 'Manager' : myRole === 'editor' ? 'Editor' : 'Viewer'})
+                    </span>
+                  )}
+                </div>
+                <div className="text-[11.5px] truncate" style={{ color: 'var(--text-muted)' }}>
+                  {formatTripPeriod(t.startDate, t.endDate)} · Manager {manager?.name ?? '?'} ({manager?.email ?? '?'}) · 멤버 {t.memberUids.length}명
+                </div>
+              </div>
+              <button
+                disabled={busy === t.id}
+                onClick={() => void remove(t)}
+                className="text-[12px] px-2.5 py-1 rounded hover-bg shrink-0"
+                style={{ color: 'var(--danger)' }}
+              >
+                {busy === t.id ? '삭제 중...' : '삭제'}
+              </button>
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }

@@ -10,7 +10,7 @@ import { formatTripPeriod, relativeTime, toISODate } from '../lib/dates';
 import { useUi } from '../state/ui';
 
 export function TripsHome({ onOpen }: { onOpen: (tripId: string) => void }) {
-  const { repo, me, demo, signOut } = useSession();
+  const { repo, me, demo, signOut, isOwner } = useSession();
   const ui = useUi();
   const [trips, setTrips] = useState<Trip[] | null>(null);
   const [invites, setInvites] = useState<Invite[]>([]);
@@ -40,7 +40,8 @@ export function TripsHome({ onOpen }: { onOpen: (tripId: string) => void }) {
     );
     if (!ok) return;
     try {
-      await repo.deleteTrip(t);
+      if (t.managerUid === me.uid) await repo.deleteTrip(t);
+      else await repo.adminDeleteTrip(t);
       ui.toast('여행을 삭제했어요.');
     } catch (e) {
       setError(`삭제하지 못했어요: ${(e as Error).message}`);
@@ -172,9 +173,9 @@ export function TripsHome({ onOpen }: { onOpen: (tripId: string) => void }) {
                     <div className="flex items-start justify-between">
                       <span className="text-[26px] leading-none">{t.emoji}</span>
                       <span className="flex items-center gap-1">
-                        {r === 'manager' && (
+                        {(r === 'manager' || isOwner) && (
                           <button
-                            title="여행 삭제 (Manager만 가능)"
+                            title={r === 'manager' ? '여행 삭제 (Manager)' : '여행 삭제 (앱 관리자)'}
                             onClick={(e) => {
                               e.stopPropagation();
                               void removeTrip(t);

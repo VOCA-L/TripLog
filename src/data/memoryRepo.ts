@@ -322,6 +322,13 @@ export class MemoryRepo implements Repo {
     this.emit();
   }
 
+  watchAllTrips(cb: (t: Trip[]) => void, _e?: ErrorHandler) {
+    return this.watch(() => [...this.trips.values()].sort((a, b) => b.updatedAt - a.updatedAt), cb);
+  }
+  async adminDeleteTrip(trip: Trip) {
+    await this.deleteTrip(trip);
+  }
+
   // ---------------------------------------------------------------- Usage (demo numbers)
   private usageDay: UsageDay = { day: quotaDay(), reads: 3120, writes: 412, deletes: 9, updatedAt: Date.now() };
   watchUsage(cb: (u: UsageDay | null) => void, _e?: ErrorHandler) {

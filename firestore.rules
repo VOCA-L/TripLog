@@ -139,6 +139,10 @@ service cloud.firestore {
       allow get: if approved() && (uid() in resource.data.memberUids || hasPendingInvite(tripId));
       // Only "trips where I am a member" queries are allowed.
       allow list: if approved() && uid() in resource.data.memberUids;
+      // The app admin (Firebase owner) can list every trip document (title, dates, members)
+      // so they can delete trips. They still cannot read schedules, comments or wishlists
+      // of trips they are not a member of, and cannot invite or change members.
+      allow list, get: if isOwner();
 
       allow create: if approved()
         && request.resource.data.managerUid == uid()
@@ -151,7 +155,8 @@ service cloud.firestore {
       allow update: if approved()
         && (managerEdit() || managerTransfer() || editorEdit() || inviteeJoin(tripId) || selfLeave());
 
-      allow delete: if approved() && resource.data.managerUid == uid();
+      // The trip's Manager, or the app admin, may delete a trip.
+      allow delete: if approved() && (resource.data.managerUid == uid() || isOwner());
 
       // ---------------------------------------------------------------- items
       function validItem(d) {
@@ -264,7 +269,7 @@ service cloud.firestore {
       function isInvitee() { return verified() && resource.data.email == myEmail(); }
 
       // Invitees can see their own invites even before approval (used for auto-approval).
-      allow read: if signedIn() && (resource.data.managerUid == uid() || isInvitee());
+      allow read: if signedIn() && (resource.data.managerUid == uid() || isInvitee() || isOwner());
 
       allow create: if approved() && validNewInvite(inviteId);
 
@@ -290,7 +295,8 @@ service cloud.firestore {
           && getAfter(tripPath(resource.data.tripId)).data.managerUid == request.resource.data.managerUid)
       );
 
-      allow delete: if approved() && resource.data.managerUid == uid();
+      // Manager revokes; the app admin may remove invites of a trip they delete.
+      allow delete: if approved() && (resource.data.managerUid == uid() || isOwner());
     }
 
     // ------------------------------------------------------------------ usage

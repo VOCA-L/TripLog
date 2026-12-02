@@ -101,6 +101,10 @@ export interface Repo {
   /** Owner only. */
   watchAccounts(cb: (a: UserAccount[]) => void, onError?: ErrorHandler): Unsubscribe;
   setAccountStatus(uid: string, status: AccountStatus): Promise<void>;
+  /** App admin only: every trip (document only, not its schedule). */
+  watchAllTrips(cb: (trips: Trip[]) => void, onError?: ErrorHandler): Unsubscribe;
+  /** App admin only: delete any trip and its pending invites. */
+  adminDeleteTrip(trip: Trip): Promise<void>;
 
   // Shared daily usage estimate (see lib/usage.ts)
   watchUsage(cb: (u: UsageDay | null) => void, onError?: ErrorHandler): Unsubscribe;

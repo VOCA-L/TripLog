@@ -200,7 +200,7 @@ await step('owner accepts as Editor', async () => {
 });
 await step('owner (Editor) cannot change roles in friend trip', () =>
   updateDoc(doc(o, 'trips', t2.id), { managerUid: OWNER.uid, editors: [FRIEND.uid], updatedAt: serverTimestamp() }), 'deny');
-await step('owner (Editor) cannot delete friend trip', () => deleteDoc(doc(o, 'trips', t2.id)), 'deny');
+// (The owner is the app admin, who may delete any trip — tested separately below.)
 await step('owner (Editor) edits friend trip title', () => updateDoc(doc(o, 'trips', t2.id), { title: '같이 수정', updatedAt: serverTimestamp() }));
 
 console.log('Role separation: app admin vs trip Manager');
@@ -216,7 +216,42 @@ await step('Manager (friend) removes the app admin from their trip', () =>
   updateDoc(doc(f, 'trips', t2.id), {
     memberUids: [FRIEND.uid], editors: [], [`members.${OWNER.uid}`]: deleteField(), updatedAt: serverTimestamp(),
   }));
-await step('removed app admin can no longer read that trip', () => getDoc(doc(o, 'trips', t2.id)), 'deny');
+await step('removed app admin can no longer read that trip schedule', () => getDocs(collection(o, 'trips', t2.id, 'items')), 'deny');
+
+console.log('App admin may delete any trip, but not read its schedule or invite');
+const t4 = doc(collection(f, 'trips'));
+await step('friend creates trip 4 (admin not a member)', () =>
+  setDoc(t4, {
+    title: 't4', emoji: '✈️', startDate: '2027-04-01', endDate: '2027-04-02', timezoneNote: '', headcount: null,
+    managerUid: FRIEND.uid, editors: [], viewers: [], memberUids: [FRIEND.uid],
+    members: { [FRIEND.uid]: { name: FRIEND.name, email: FRIEND.email, photoURL: null, color: 0 } },
+    createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
+  }));
+await step('friend adds item to trip 4', () =>
+  setDoc(doc(collection(f, 'trips', t4.id, 'items')), {
+    date: '2027-04-01', order: 1, start: '10:00', end: '11:00', category: 'spot', title: 'secret', memo: '', status: '검토중',
+    cost: 0, assigneeUid: null, mapPos: null, commentCount: 0, updatedBy: FRIEND.uid, updatedAt: serverTimestamp(),
+  }));
+await step('admin lists all trips', () => getDocs(collection(o, 'trips')));
+await step('admin cannot read trip 4 schedule', () => getDocs(collection(o, 'trips', t4.id, 'items')), 'deny');
+await step('admin cannot invite to trip 4', () =>
+  setDoc(doc(o, 'invites', `${t4.id}_x@example.com`), {
+    tripId: t4.id, tripTitle: 't4', tripEmoji: 'x', email: 'x@example.com', role: 'viewer', managerUid: OWNER.uid,
+    invitedByUid: OWNER.uid, invitedByName: OWNER.name, status: 'pending', createdAt: serverTimestamp(),
+  }), 'deny');
+await step('admin cannot edit trip 4', () => updateDoc(doc(o, 'trips', t4.id), { title: 'hacked', updatedAt: serverTimestamp() }), 'deny');
+await step('friend invites someone to trip 4', () =>
+  setDoc(doc(f, 'invites', `${t4.id}_y@example.com`), {
+    tripId: t4.id, tripTitle: 't4', tripEmoji: 'x', email: 'y@example.com', role: 'viewer', managerUid: FRIEND.uid,
+    invitedByUid: FRIEND.uid, invitedByName: FRIEND.name, status: 'pending', createdAt: serverTimestamp(),
+  }));
+await step('admin deletes trip 4 and its invites', async () => {
+  const b = writeBatch(o);
+  for (const d of (await getDocs(query(collection(o, 'invites'), where('tripId', '==', t4.id)))).docs) b.delete(d.ref);
+  b.delete(doc(o, 'trips', t4.id));
+  await b.commit();
+});
+await step('non-admin, non-manager cannot list all trips', () => getDocs(collection(f, 'trips')), 'deny');
 
 console.log('Late invite: signed in first (pending), invited afterwards');
 const LATE = { uid: 'late', email: 'late@example.com', name: 'Late' };
