@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useSession } from '../data/RepoContext';
 import type { Item, Presence, Role, Trip } from '../data/types';
 import { CATEGORIES, canEdit } from '../data/types';
@@ -10,6 +10,7 @@ import { useUi } from '../state/ui';
 import { Avatar } from './Avatar';
 import { IconGrip } from './Icons';
 import { StatusPill } from './Pill';
+import { askConfirm } from './ConfirmDialog';
 
 interface Props {
   trip: Trip;
@@ -57,6 +58,37 @@ export function TimelineView({ trip, days, role, online }: Props) {
     if (!ui.peekOpen) ui.togglePeek();
     setTimeout(() => document.getElementById('in-title')?.focus(), 60);
   };
+
+  const removeItem = async (id: string, title: string) => {
+    if (!(await askConfirm(`"${title || '제목 없음'}" 일정을 삭제할까요?
+댓글도 함께 삭제되고 되돌릴 수 없어요.`))) return;
+    try {
+      await repo.deleteItem(trip.id, id);
+      if (ui.selectedItemId === id) ui.select(null);
+      ui.toast('일정을 삭제했어요.');
+    } catch (e) {
+      ui.toast(`삭제하지 못했어요: ${(e as Error).message}`);
+    }
+  };
+
+  // Delete key removes the selected item (when not typing in a field).
+  useEffect(() => {
+    if (!editable) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Delete') return;
+      const t = e.target as HTMLElement;
+      if (t.closest('input, textarea, select, [contenteditable="true"]')) return;
+      const st = useUi.getState();
+      if (st.cmdOpen || st.shareOpen || st.settingsOpen || !st.selectedItemId) return;
+      const it = days.flatMap((d) => d.items).find((i) => i.id === st.selectedItemId);
+      if (it) {
+        e.preventDefault();
+        void removeItem(it.id, it.title);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
 
   /**
    * Days are sorted by time, so dropping an item between two others moves its time there:
@@ -138,6 +170,7 @@ export function TimelineView({ trip, days, role, online }: Props) {
                       setHint(null);
                     }}
                     onDragOver={(after) => drag && drag.itemId !== item.id && setHint({ itemId: item.id, after })}
+                    onDelete={() => void removeItem(item.id, item.title)}
                     onDrop={(after) => {
                       setHint(null);
                       if (drag && drag.itemId !== item.id) void moveTo(day, item.id, after);
@@ -206,6 +239,7 @@ interface BlockProps {
   onDragEnd: () => void;
   onDragOver: (after: boolean) => void;
   onDrop: (after: boolean) => void;
+  onDelete: () => void;
 }
 
 function Block({ item, trip, selected, editor, editable, dragging, hint, ...h }: BlockProps) {
@@ -253,7 +287,7 @@ function Block({ item, trip, selected, editor, editable, dragging, hint, ...h }:
     >
       {editor && (
         <span
-          className="absolute top-1.5 right-2 text-[10px] font-medium px-1.5 py-0.5 rounded"
+          className="absolute -top-2 left-24 text-[10px] font-medium px-1.5 py-0.5 rounded"
           style={{ backgroundColor: 'var(--pill-purple-bg)', color: 'var(--pill-purple-text)' }}
         >
           {editor.name} 수정 중
@@ -283,7 +317,23 @@ function Block({ item, trip, selected, editor, editable, dragging, hint, ...h }:
         </div>
       </div>
 
-      <div className={`shrink-0 flex items-center gap-2.5 pt-0.5 ${editor ? 'mt-4' : ''}`}>
+      <div className="shrink-0 flex flex-col items-end gap-1">
+        {/* Top-right: delete (Editors and the Manager) */}
+        {editable && (
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                h.onDelete();
+              }}
+              onMouseDown={(e) => e.stopPropagation()}
+              draggable={false}
+              className="block-delete flex items-center gap-0.5 text-[11px] font-medium px-1.5 py-0.5 rounded"
+              title="이 일정 삭제 (Editor 이상)"
+            >
+              🗑 삭제
+            </button>
+          )}
+        <div className={`flex items-center gap-2.5 ${editor && !editable ? 'mt-4' : ''}`}>
         {item.commentCount > 0 && (
           <span className="text-[11px] tabular-nums" style={{ color: 'var(--text-muted)' }}>
             💬 {item.commentCount}
@@ -297,6 +347,7 @@ function Block({ item, trip, selected, editor, editable, dragging, hint, ...h }:
         ) : (
           <span className="w-5 h-5" />
         )}
+        </div>
       </div>
     </div>
   );

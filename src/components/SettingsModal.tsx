@@ -10,6 +10,7 @@ import { useUi } from '../state/ui';
 import { Modal } from './Modal';
 import { runManualUpdateCheck } from './UpdateBanner';
 import { isTauri } from '../lib/env';
+import { askConfirm } from './ConfirmDialog';
 
 type Section = 'general' | 'usage' | 'access' | 'trips';
 
@@ -432,7 +433,7 @@ function AllTripsPage() {
 
   const remove = async (t: Trip) => {
     const manager = t.members[t.managerUid];
-    const ok = confirm(
+    const ok = await askConfirm(
       `"${t.title || '제목 없음'}" 여행을 삭제할까요?
 ` +
         `Manager: ${manager?.name ?? '알 수 없음'} (${manager?.email ?? ''}) · 멤버 ${t.memberUids.length}명

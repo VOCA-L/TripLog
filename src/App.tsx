@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { ConfirmDialogHost } from './components/ConfirmDialog';
 import { SettingsModal } from './components/SettingsModal';
 import { Toasts } from './components/Toasts';
 import { UpdateBanner } from './components/UpdateBanner';
@@ -129,6 +130,7 @@ export default function App() {
       {/* On launch: install a pending update first (with a progress screen), then start the app. */}
       <UpdateGate>{isFirebaseConfigured ? <FirebaseApp /> : <DemoApp />}</UpdateGate>
       <Toasts />
+      <ConfirmDialogHost />
       <UpdateBanner />
     </>
   );

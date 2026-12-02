@@ -10,6 +10,7 @@ import { Avatar } from './Avatar';
 import { IconLock } from './Icons';
 import { Modal } from './Modal';
 import { RolePill } from './Pill';
+import { askConfirm } from './ConfirmDialog';
 
 interface Props {
   trip: Trip;
@@ -85,13 +86,13 @@ export function ShareModal({ trip, role, onLeft }: Props) {
     : [['members', `👥 멤버 ${members.length}`]];
   const tab: ShareTab = isManager ? ui.shareTab : 'members';
 
-  const removeMember = (uid: string, name: string) => {
-    if (confirm(`${name}님을 이 여행에서 내보낼까요?\n이 여행을 더 이상 볼 수 없게 되고, 다시 들어오려면 새로 초대해야 해요.`)) {
+  const removeMember = async (uid: string, name: string) => {
+    if (await askConfirm(`${name}님을 이 여행에서 내보낼까요?\n이 여행을 더 이상 볼 수 없게 되고, 다시 들어오려면 새로 초대해야 해요.`, '내보내기')) {
       void act(() => repo.removeMember(trip, uid), `${name}님을 내보냈어요.`);
     }
   };
-  const transfer = (uid: string, name: string) => {
-    if (confirm(`${name}님에게 Manager를 넘길까요?\nManager는 한 명뿐이라, 넘기면 나는 Editor가 되고 이 관리 화면을 더 이상 쓸 수 없어요.`)) {
+  const transfer = async (uid: string, name: string) => {
+    if (await askConfirm(`${name}님에게 Manager를 넘길까요?\nManager는 한 명뿐이라, 넘기면 나는 Editor가 되고 이 관리 화면을 더 이상 쓸 수 없어요.`, '넘기기')) {
       void act(() => repo.transferManager(trip, uid), `${name}님이 이제 Manager입니다.`);
     }
   };
@@ -215,8 +216,8 @@ export function ShareModal({ trip, role, onLeft }: Props) {
               <div className="pt-3 flex justify-end" style={{ borderTop: '1px solid var(--border)' }}>
                 <button
                   disabled={busy}
-                  onClick={() => {
-                    if (confirm('이 여행에서 나갈까요? 다시 들어오려면 Manager의 초대가 필요합니다.')) {
+                  onClick={async () => {
+                    if (await askConfirm('이 여행에서 나갈까요? 다시 들어오려면 Manager의 초대가 필요합니다.', '나가기')) {
                       void act(async () => {
                         await repo.leaveTrip(me, trip);
                         ui.setShare(false);
@@ -324,8 +325,8 @@ export function ShareModal({ trip, role, onLeft }: Props) {
               </div>
               <button
                 disabled={busy}
-                onClick={() => {
-                  if (confirm(`"${trip.title}" 여행을 완전히 삭제할까요?\n모든 일정, 댓글, 후보지가 함께 삭제되고 되돌릴 수 없습니다.`)) {
+                onClick={async () => {
+                  if (await askConfirm(`"${trip.title}" 여행을 완전히 삭제할까요?\n모든 일정, 댓글, 후보지가 함께 삭제되고 되돌릴 수 없습니다.`)) {
                     void act(async () => {
                       await repo.deleteTrip(trip);
                       ui.setShare(false);

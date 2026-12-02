@@ -10,6 +10,7 @@ import { useUi } from '../state/ui';
 import { Avatar } from './Avatar';
 import { AddressField } from './AddressField';
 import { RouteMap } from './RouteMap';
+import { askConfirm } from './ConfirmDialog';
 
 interface Props {
   trip: Trip;
@@ -141,7 +142,8 @@ function Inspector({ trip, day, item, days, role }: { trip: Trip; day: DayGroup;
   const c = wrap(cost);
 
   const remove = async () => {
-    if (!confirm(`"${item.title}" 일정을 삭제할까요? 댓글도 함께 삭제됩니다.`)) return;
+    if (!(await askConfirm(`"${item.title || '제목 없음'}" 일정을 삭제할까요?
+댓글도 함께 삭제되고 되돌릴 수 없어요.`))) return;
     await repo.deleteItem(trip.id, item.id);
     ui.select(null);
     ui.toast('일정이 삭제되었습니다.');
@@ -155,8 +157,13 @@ function Inspector({ trip, day, item, days, role }: { trip: Trip; day: DayGroup;
             {day.short} · 상세 속성
           </span>
           {editable && (
-            <button onClick={remove} className="text-[11px] px-1.5 py-0.5 rounded hover-bg" style={{ color: 'var(--text-muted)' }}>
-              삭제
+            <button
+              onClick={() => void remove()}
+              className="text-[11.5px] px-2 py-0.5 rounded hover-bg"
+              style={{ color: 'var(--danger)' }}
+              title="이 일정 삭제"
+            >
+              🗑 일정 삭제
             </button>
           )}
         </div>

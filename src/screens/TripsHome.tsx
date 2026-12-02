@@ -8,6 +8,7 @@ import type { Invite, Trip } from '../data/types';
 import { ROLE_LABEL, roleOf } from '../data/types';
 import { formatTripPeriod, relativeTime, toISODate } from '../lib/dates';
 import { useUi } from '../state/ui';
+import { askConfirm } from '../components/ConfirmDialog';
 
 export function TripsHome({ onOpen }: { onOpen: (tripId: string) => void }) {
   const { repo, me, demo, signOut, isOwner } = useSession();
@@ -33,7 +34,7 @@ export function TripsHome({ onOpen }: { onOpen: (tripId: string) => void }) {
   }, [repo, me]);
 
   const removeTrip = async (t: Trip) => {
-    const ok = confirm(
+    const ok = await askConfirm(
       `"${t.title || '제목 없음'}" 여행을 삭제할까요?
 
 모든 일정, 댓글, 후보지가 함께 지워지고 멤버 모두에게서 사라집니다. 되돌릴 수 없어요.`,
