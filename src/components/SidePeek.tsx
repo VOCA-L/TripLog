@@ -203,10 +203,18 @@ function Inspector({ trip, day, item, days, role }: { trip: Trip; day: DayGroup;
                 닫기
               </button>
               <button
-                onClick={() => {
-                  void save({ cancelled: true, cancelReason: reasonDraft.trim() });
-                  setCancelling(false);
-                  ui.toast('일정을 취소했어요.');
+                onClick={async () => {
+                  try {
+                    await repo.updateItem(me, trip.id, item.id, { cancelled: true, cancelReason: reasonDraft.trim() });
+                    setCancelling(false);
+                    ui.toast('일정을 취소했어요.');
+                  } catch (e) {
+                    ui.toast(
+                      /permission/i.test((e as Error).message)
+                        ? '저장 권한이 없어요. Firebase에 최신 firestore.rules를 게시해 주세요.'
+                        : `취소하지 못했어요: ${(e as Error).message}`,
+                    );
+                  }
                 }}
                 className="btn-primary text-[12px] px-3 py-1"
               >
@@ -222,9 +230,13 @@ function Inspector({ trip, day, item, days, role }: { trip: Trip; day: DayGroup;
               <span className="text-[12.5px] font-semibold">⊘ 취소된 일정</span>
               {editable && (
                 <button
-                  onClick={() => {
-                    void save({ cancelled: false });
-                    ui.toast('일정 취소를 되돌렸어요.');
+                  onClick={async () => {
+                    try {
+                      await repo.updateItem(me, trip.id, item.id, { cancelled: false });
+                      ui.toast('일정 취소를 되돌렸어요.');
+                    } catch (e) {
+                      ui.toast(`되돌리지 못했어요: ${(e as Error).message}`);
+                    }
                   }}
                   className="text-[11.5px] px-2 py-0.5 rounded"
                   style={{ border: '1px solid currentColor' }}
