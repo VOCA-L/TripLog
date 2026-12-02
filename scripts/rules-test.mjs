@@ -123,6 +123,7 @@ await step('owner comments', async () => {
   b.update(itemRef, { commentCount: increment(1) });
   await b.commit();
 });
+await step('owner sets trip time zone', () => updateDoc(doc(o, 'trips', tripId), { timeZone: 'Asia/Tokyo', updatedAt: serverTimestamp() }));
 await step('owner updates trip title', () => updateDoc(doc(o, 'trips', tripId), { title: '새 제목', updatedAt: serverTimestamp() }));
 await step('owner flushes usage', () =>
   setDoc(doc(o, 'usage', day), { reads: increment(10), writes: increment(3), deletes: increment(0), updatedAt: serverTimestamp() }, { merge: true }));
@@ -207,6 +208,7 @@ await step('owner accepts as Editor', async () => {
 await step('owner (Editor) cannot change roles in friend trip', () =>
   updateDoc(doc(o, 'trips', t2.id), { managerUid: OWNER.uid, editors: [FRIEND.uid], updatedAt: serverTimestamp() }), 'deny');
 // (The owner is the app admin, who may delete any trip — tested separately below.)
+await step('Editor changes trip time zone', () => updateDoc(doc(o, 'trips', t2.id), { timeZone: 'Europe/Paris', updatedAt: serverTimestamp() }));
 await step('owner (Editor) edits friend trip title', () => updateDoc(doc(o, 'trips', t2.id), { title: '같이 수정', updatedAt: serverTimestamp() }));
 
 console.log('Role separation: app admin vs trip Manager');

@@ -51,7 +51,7 @@ service cloud.firestore {
 
     // ------------------------------------------------------------------ trips
     function validTrip(d) {
-      return d.keys().hasOnly(['title', 'emoji', 'startDate', 'endDate', 'timezoneNote', 'headcount',
+      return d.keys().hasOnly(['title', 'emoji', 'startDate', 'endDate', 'timezoneNote', 'timeZone', 'headcount',
                                'managerUid', 'editors', 'viewers', 'memberUids', 'members',
                                'createdAt', 'updatedAt'])
         && isShortString(d.title, 200)
@@ -59,6 +59,7 @@ service cloud.firestore {
         && isShortString(d.startDate, 10)
         && isShortString(d.endDate, 10)
         && isShortString(d.timezoneNote, 100)
+        && (!('timeZone' in d) || isShortString(d.timeZone, 64))
         && (d.headcount == null || (d.headcount is int && d.headcount > 0 && d.headcount <= 100))
         && d.managerUid is string
         && d.editors is list && d.viewers is list && d.memberUids is list
@@ -97,7 +98,7 @@ service cloud.firestore {
     // Editors may change trip details only, never membership or roles.
     function editorEdit() {
       return uid() in resource.data.editors
-        && changed().hasOnly(['title', 'emoji', 'startDate', 'endDate', 'timezoneNote', 'headcount', 'updatedAt'])
+        && changed().hasOnly(['title', 'emoji', 'startDate', 'endDate', 'timezoneNote', 'timeZone', 'headcount', 'updatedAt'])
         && validTrip(request.resource.data);
     }
 

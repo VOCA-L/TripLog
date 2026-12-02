@@ -307,7 +307,7 @@ function Inspector({ trip, day, item, days, role }: { trip: Trip; day: DayGroup;
               <option value={UNDATED}>날짜 미정</option>
             </select>
           </Row>
-          <Row label="시간">
+          <Row label={trip.timeZone === 'Asia/Seoul' ? '시간' : '시간 (현지)'}>
             <div className="flex items-center gap-1 flex-1">
               <input
                 type="time"

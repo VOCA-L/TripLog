@@ -22,10 +22,11 @@ export interface NewTripInput {
   startDate: string;
   endDate: string;
   timezoneNote: string;
+  timeZone?: string;
 }
 
 export type TripPatch = Partial<
-  Pick<Trip, 'title' | 'emoji' | 'startDate' | 'endDate' | 'timezoneNote' | 'headcount'>
+  Pick<Trip, 'title' | 'emoji' | 'startDate' | 'endDate' | 'timezoneNote' | 'headcount' | 'timeZone'>
 >;
 
 export type ItemDraft = Omit<Item, 'id' | 'updatedAt' | 'updatedBy' | 'commentCount'>;

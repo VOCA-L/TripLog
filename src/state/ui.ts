@@ -4,6 +4,7 @@ export type Theme = 'light' | 'dark';
 export type DbView = 'timeline' | 'table';
 export type MapStyle = 'color' | 'minimal';
 export type ShareTab = 'members' | 'invites' | 'trip';
+export type TimeView = 'local' | 'korea';
 
 interface Toast {
   id: number;
@@ -18,6 +19,8 @@ interface UiState {
   peekWidth: number;
   /** Map look: colorful streets map or the minimal grey one. */
   mapStyle: MapStyle;
+  /** Show schedule times in the destination's time or Korea time. */
+  timeView: TimeView;
   mapHeight: number;
   dbView: DbView;
   /** Selected schedule day (ISO date or 'undated'). */
@@ -34,6 +37,7 @@ interface UiState {
   togglePeek: () => void;
   setPeekWidth: (w: number) => void;
   setMapStyle: (s: MapStyle) => void;
+  setTimeView: (v: TimeView) => void;
   setMapHeight: (h: number) => void;
   setDbView: (v: DbView) => void;
   select: (itemId: string | null, day?: string | null) => void;
@@ -77,6 +81,7 @@ export const useUi = create<UiState>((set, get) => ({
   peekOpen: load('triplog.peek', true),
   peekWidth: load('triplog.peekWidth', 440),
   mapStyle: load<MapStyle>('triplog.mapStyle', 'color'),
+  timeView: load<TimeView>('triplog.timeView', 'local'),
   mapHeight: load('triplog.mapHeight', 360),
   dbView: 'timeline',
   activeDay: null,
@@ -105,6 +110,10 @@ export const useUi = create<UiState>((set, get) => ({
   setPeekWidth: (peekWidth) => {
     save('triplog.peekWidth', peekWidth);
     set({ peekWidth });
+  },
+  setTimeView: (timeView) => {
+    save('triplog.timeView', timeView);
+    set({ timeView });
   },
   setMapStyle: (mapStyle) => {
     save('triplog.mapStyle', mapStyle);

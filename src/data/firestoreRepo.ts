@@ -66,6 +66,7 @@ const toTrip = (s: Snap): Trip => {
     startDate: d.startDate ?? '',
     endDate: d.endDate ?? '',
     timezoneNote: d.timezoneNote ?? '',
+    timeZone: d.timeZone ?? 'Asia/Seoul',
     headcount: d.headcount ?? null,
     managerUid: d.managerUid,
     editors: d.editors ?? [],
@@ -207,6 +208,7 @@ export class FirestoreRepo implements Repo {
     const ref = doc(collection(this.db, 'trips'));
     await setDoc(ref, {
       ...input,
+      timeZone: input.timeZone ?? 'Asia/Seoul',
       headcount: null,
       managerUid: me.uid,
       editors: [],

@@ -5,6 +5,7 @@ import type { DayGroup } from '../hooks/useTripData';
 import { useSyncedField } from '../hooks/useSyncedField';
 import { formatTripPeriod } from '../lib/dates';
 import { formatKRW, memberColor } from '../lib/format';
+import { diffLabel, diffToKorea, nowIn, TIME_ZONES } from '../lib/timezone';
 import { useUi } from '../state/ui';
 import { IconCalendar, IconClock, IconDollar, IconList, IconTable, IconUsers } from './Icons';
 import { TableView } from './TableView';
@@ -40,7 +41,6 @@ export function DocCanvas({ trip, days, role, online, totalCost, headcount }: Pr
 
   const title = useSyncedField(trip.title, (v) => save({ title: v }));
   const emoji = useSyncedField(trip.emoji, (v) => save({ emoji: v || '✈️' }));
-  const tz = useSyncedField(trip.timezoneNote, (v) => save({ timezoneNote: v }));
 
   const setDates = (startDate: string, endDate: string) => {
     if (!startDate || !endDate) return;
@@ -160,17 +160,26 @@ export function DocCanvas({ trip, days, role, online, totalCost, headcount }: Pr
             </div>
           </PropRow>
 
-          <PropRow icon={<IconClock />} label="현지 시간">
-            <input
-              disabled={!editable}
-              value={tz.value}
-              placeholder={editable ? '예: Tokyo JST · 시차 없음' : '-'}
-              onChange={(e) => tz.onChange(e.target.value.slice(0, 100))}
-              onFocus={tz.onFocus}
-              onBlur={tz.onBlur}
-              className="notion-inline-input"
-              style={{ color: 'var(--text-secondary)' }}
-            />
+          <PropRow icon={<IconClock />} label="현지 시간대">
+            <div className="flex items-center gap-2 flex-wrap">
+              <select
+                disabled={!editable}
+                value={trip.timeZone}
+                onChange={(e) => save({ timeZone: e.target.value })}
+                className="notion-inline-input w-auto"
+                title="여행지의 시간대. 일정 시간은 이 현지 시간 기준이에요."
+              >
+                {!TIME_ZONES.some((z) => z.tz === trip.timeZone) && <option value={trip.timeZone}>{trip.timeZone}</option>}
+                {TIME_ZONES.map((z) => (
+                  <option key={z.tz} value={z.tz}>
+                    {z.label} ({diffLabel(z.tz, trip.startDate).replace('한국보다 ', '').replace('한국과 ', '')})
+                  </option>
+                ))}
+              </select>
+              <span className="text-[12px] tabular-nums" style={{ color: 'var(--text-muted)' }}>
+                지금 현지 {nowIn(trip.timeZone)} · {diffLabel(trip.timeZone, trip.startDate)}
+              </span>
+            </div>
           </PropRow>
         </div>
 
@@ -197,6 +206,29 @@ export function DocCanvas({ trip, days, role, online, totalCost, headcount }: Pr
               </button>
             );
           })}
+          {diffToKorea(trip.timeZone, trip.startDate) !== 0 && (
+            <div className="ml-auto flex items-center gap-1 pb-1 text-[12px]" title="일정 시간을 현지 시간 또는 한국 시간으로 보기 (시간 칸을 누르면 그 일정만 바꿔 볼 수 있어요)">
+              {(
+                [
+                  ['local', '현지 시간'],
+                  ['korea', '한국 시간'],
+                ] as const
+              ).map(([k, label]) => (
+                <button
+                  key={k}
+                  onClick={() => ui.setTimeView(k)}
+                  className="px-2 py-0.5 rounded"
+                  style={{
+                    backgroundColor: ui.timeView === k ? 'var(--bg-active)' : 'transparent',
+                    color: ui.timeView === k ? 'var(--text-primary)' : 'var(--text-muted)',
+                    fontWeight: ui.timeView === k ? 600 : 400,
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
         <div className="pb-20">

@@ -5,6 +5,7 @@ import { CATEGORIES, canEdit } from '../data/types';
 import type { DayGroup } from '../hooks/useTripData';
 import { UNDATED } from '../hooks/useTripData';
 import { formatKRW, memberColor } from '../lib/format';
+import { diffToKorea, toKorea } from '../lib/timezone';
 import { orderAtEnd, orderBetween } from '../lib/order';
 import { useUi } from '../state/ui';
 import { Avatar } from './Avatar';
@@ -34,6 +35,16 @@ export function TimelineView({ trip, days, role, online }: Props) {
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const [drag, setDrag] = useState<{ itemId: string } | null>(null);
   const [hint, setHint] = useState<DropHint>(null);
+  // Items whose time is shown in the other zone than the global Local/Korea setting.
+  const [flipped, setFlipped] = useState<Set<string>>(new Set());
+  const hasDiff = diffToKorea(trip.timeZone, trip.startDate) !== 0;
+  const toggleTime = (id: string) =>
+    setFlipped((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
 
   const editingBy = (itemId: string) => online.find((p) => p.editingItemId === itemId);
 
@@ -162,6 +173,8 @@ export function TimelineView({ trip, days, role, online }: Props) {
                     editable={editable}
                     dragging={drag?.itemId === item.id}
                     hint={hint?.itemId === item.id ? (hint.after ? 'bottom' : 'top') : null}
+                    showKorea={hasDiff && (ui.timeView === 'korea') !== flipped.has(item.id)}
+                    timeToggle={hasDiff ? () => toggleTime(item.id) : undefined}
                     onClick={() => {
                       ui.select(item.id, day.key);
                       if (!ui.peekOpen) ui.togglePeek();
@@ -240,9 +253,12 @@ interface BlockProps {
   onDragEnd: () => void;
   onDragOver: (after: boolean) => void;
   onDrop: (after: boolean) => void;
+  /** Show this item's time in Korea time instead of local time. */
+  showKorea: boolean;
+  timeToggle?: () => void;
 }
 
-function Block({ item, trip, selected, editor, editable, dragging, hint, ...h }: BlockProps) {
+function Block({ item, trip, selected, editor, editable, dragging, hint, showKorea, timeToggle, ...h }: BlockProps) {
   const cat = CATEGORIES[item.category] ?? CATEGORIES.spot;
   const assignee = item.assigneeUid ? trip.members[item.assigneeUid] : undefined;
   const isAfter = (e: React.DragEvent) => {
@@ -302,12 +318,7 @@ function Block({ item, trip, selected, editor, editable, dragging, hint, ...h }:
         <IconGrip />
       </div>
 
-      <div
-        className={`w-[88px] shrink-0 text-[12px] tabular-nums pt-0.5 ${item.cancelled ? 'line-through' : ''}`}
-        style={{ color: 'var(--text-muted)' }}
-      >
-        {item.start} - {item.end}
-      </div>
+      <TimeCell item={item} tz={trip.timeZone} showKorea={showKorea} onToggle={timeToggle} />
 
       <div className="flex-1 min-w-0 pr-2" style={item.cancelled ? { opacity: 0.6 } : undefined}>
         <div className="flex items-center gap-1.5">
@@ -341,6 +352,42 @@ function Block({ item, trip, selected, editor, editable, dragging, hint, ...h }:
         )}
         </div>
       </div>
+    </div>
+  );
+}
+
+/** Time range; click to switch this item between local and Korea time. */
+function TimeCell({ item, tz, showKorea, onToggle }: { item: Item; tz: string; showKorea: boolean; onToggle?: () => void }) {
+  let start = item.start;
+  let end = item.end;
+  let shift = 0;
+  if (showKorea) {
+    const s = toKorea(item.start, tz, item.date);
+    const e = toKorea(item.end, tz, item.date);
+    start = s.time;
+    end = e.time;
+    shift = s.dayShift;
+  }
+  return (
+    <div
+      role={onToggle ? 'button' : undefined}
+      onClick={(e) => {
+        if (!onToggle) return;
+        e.stopPropagation();
+        onToggle();
+      }}
+      title={onToggle ? (showKorea ? '한국 시간 · 누르면 현지 시간' : '현지 시간 · 누르면 한국 시간') : undefined}
+      className={`w-[92px] shrink-0 text-[12px] tabular-nums pt-0.5 rounded ${onToggle ? 'cursor-pointer hover-bg -ml-1 pl-1' : ''}`}
+      style={{ color: 'var(--text-muted)' }}
+    >
+      <div className={item.cancelled ? 'line-through' : ''}>
+        {start} - {end}
+      </div>
+      {onToggle && (
+        <div className="text-[10px] mt-0.5" style={{ color: showKorea ? 'var(--accent)' : 'var(--text-muted)' }}>
+          {showKorea ? `한국 시간${shift ? ` (${shift > 0 ? '+' : ''}${shift}일)` : ''}` : '현지 시간'}
+        </div>
+      )}
     </div>
   );
 }

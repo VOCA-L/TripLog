@@ -80,6 +80,7 @@ export class MemoryRepo implements Repo {
     this.trips.set(id, {
       id,
       ...input,
+      timeZone: input.timeZone ?? 'Asia/Seoul',
       headcount: null,
       managerUid: me.uid,
       editors: [],

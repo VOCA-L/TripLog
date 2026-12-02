@@ -32,8 +32,10 @@ export interface Trip {
   /** ISO date `YYYY-MM-DD`. */
   startDate: string;
   endDate: string;
-  /** Free text such as "Tokyo JST · 시차 없음". */
+  /** Free text such as "Tokyo JST · 시차 없음" (older trips). */
   timezoneNote: string;
+  /** Destination time zone (IANA, e.g. "Asia/Tokyo"). Schedule times are in this zone. */
+  timeZone: string;
   /** People to split the budget by; null = member count. */
   headcount: number | null;
   managerUid: string;
