@@ -560,17 +560,25 @@ export class FirestoreRepo implements Repo {
     );
   }
 
-  /**
-   * The admin cannot read a non-member trip's schedule (by design), so its items/comments/wishlist
-   * stay behind as unreachable leftovers; nobody can read them once the trip document is gone.
-   * If the admin is the trip's Manager, use deleteTrip instead (full cleanup).
-   */
+  /** App admin (root): removes the trip and everything under it, like deleteTrip, for any trip. */
   async adminDeleteTrip(trip: Trip) {
-    const invites = await getDocs(query(collection(this.db, 'invites'), where('tripId', '==', trip.id)));
-    const batch = writeBatch(this.db);
-    invites.docs.slice(0, 450).forEach((d) => batch.delete(d.ref));
-    batch.delete(this.tripRef(trip.id));
-    await batch.commit();
+    const refs: DocumentReference[] = [];
+    const items = await getDocs(this.sub(trip.id, 'items'));
+    for (const it of items.docs) {
+      (await getDocs(collection(it.ref, 'comments'))).docs.forEach((c) => refs.push(c.ref));
+      refs.push(it.ref);
+    }
+    (await getDocs(this.sub(trip.id, 'wishlist'))).docs.forEach((d) => refs.push(d.ref));
+    (await getDocs(this.sub(trip.id, 'presence'))).docs.forEach((d) => refs.push(d.ref));
+    (await getDocs(query(collection(this.db, 'invites'), where('tripId', '==', trip.id)))).docs.forEach((d) =>
+      refs.push(d.ref),
+    );
+    for (let i = 0; i < refs.length; i += 450) {
+      const batch = writeBatch(this.db);
+      refs.slice(i, i + 450).forEach((r) => batch.delete(r));
+      await batch.commit();
+    }
+    await deleteDoc(this.tripRef(trip.id));
   }
 
   // ---------------------------------------------------------------- Usage (shared daily estimate)

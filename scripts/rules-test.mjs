@@ -216,9 +216,9 @@ await step('Manager (friend) removes the app admin from their trip', () =>
   updateDoc(doc(f, 'trips', t2.id), {
     memberUids: [FRIEND.uid], editors: [], [`members.${OWNER.uid}`]: deleteField(), updatedAt: serverTimestamp(),
   }));
-await step('removed app admin can no longer read that trip schedule', () => getDocs(collection(o, 'trips', t2.id, 'items')), 'deny');
+await step('removed app admin can no longer edit that trip', () => updateDoc(doc(o, 'trips', t2.id), { title: 'x', updatedAt: serverTimestamp() }), 'deny');
 
-console.log('App admin may delete any trip, but not read its schedule or invite');
+console.log('App admin (root) deletes any trip completely, but cannot invite or edit');
 const t4 = doc(collection(f, 'trips'));
 await step('friend creates trip 4 (admin not a member)', () =>
   setDoc(t4, {
@@ -233,7 +233,7 @@ await step('friend adds item to trip 4', () =>
     cost: 0, assigneeUid: null, mapPos: null, commentCount: 0, updatedBy: FRIEND.uid, updatedAt: serverTimestamp(),
   }));
 await step('admin lists all trips', () => getDocs(collection(o, 'trips')));
-await step('admin cannot read trip 4 schedule', () => getDocs(collection(o, 'trips', t4.id, 'items')), 'deny');
+await step('admin can read trip 4 schedule (to delete it)', () => getDocs(collection(o, 'trips', t4.id, 'items')));
 await step('admin cannot invite to trip 4', () =>
   setDoc(doc(o, 'invites', `${t4.id}_x@example.com`), {
     tripId: t4.id, tripTitle: 't4', tripEmoji: 'x', email: 'x@example.com', role: 'viewer', managerUid: OWNER.uid,
@@ -245,13 +245,15 @@ await step('friend invites someone to trip 4', () =>
     tripId: t4.id, tripTitle: 't4', tripEmoji: 'x', email: 'y@example.com', role: 'viewer', managerUid: FRIEND.uid,
     invitedByUid: FRIEND.uid, invitedByName: FRIEND.name, status: 'pending', createdAt: serverTimestamp(),
   }));
-await step('admin deletes trip 4 and its invites', async () => {
+await step('admin deletes trip 4 completely (items, invites, trip)', async () => {
   const b = writeBatch(o);
+  for (const d of (await getDocs(collection(o, 'trips', t4.id, 'items'))).docs) b.delete(d.ref);
   for (const d of (await getDocs(query(collection(o, 'invites'), where('tripId', '==', t4.id)))).docs) b.delete(d.ref);
   b.delete(doc(o, 'trips', t4.id));
   await b.commit();
 });
 await step('non-admin, non-manager cannot list all trips', () => getDocs(collection(f, 'trips')), 'deny');
+await step('non-admin cannot read a trip schedule they are not in', () => getDocs(collection(f, 'trips', tripRef.id, 'items')), 'deny');
 
 console.log('Late invite: signed in first (pending), invited afterwards');
 const LATE = { uid: 'late', email: 'late@example.com', name: 'Late' };

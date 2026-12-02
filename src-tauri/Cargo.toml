@@ -1,6 +1,6 @@
 [package]
 name = "triplog"
-version = "0.2.0"
+version = "0.2.1"
 description = "TripLog - 여럿이 함께 편집하는 여행 플래너"
 edition = "2021"
 

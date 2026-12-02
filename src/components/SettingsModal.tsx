@@ -438,15 +438,14 @@ function AllTripsPage() {
         `Manager: ${manager?.name ?? '알 수 없음'} (${manager?.email ?? ''}) · 멤버 ${t.memberUids.length}명
 
 ` +
-        '모든 멤버에게서 사라지고 되돌릴 수 없어요.',
+        '일정, 댓글, 후보지, 초대까지 전부 지워지고 모든 멤버에게서 사라져요. 되돌릴 수 없어요.',
     );
     if (!ok) return;
     setBusy(t.id);
     setErr(null);
     try {
-      // As the trip's Manager we can clean up everything; otherwise remove the trip and its invites.
-      if (t.managerUid === me.uid) await repo.deleteTrip(t);
-      else await repo.adminDeleteTrip(t);
+      // Root delete: the trip and everything under it.
+      await repo.adminDeleteTrip(t);
       ui.toast('여행을 삭제했어요.');
     } catch (e) {
       setErr((e as Error).message);
@@ -460,8 +459,8 @@ function AllTripsPage() {
       <div>
         <h2 className="text-[16px] font-semibold">전체 여행</h2>
         <p className="text-[12.5px] mt-1 leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-          이 TripLog의 모든 여행이에요. 앱 관리자는 여행을 <b>삭제</b>할 수 있어요.
-          초대, 멤버 변경, 일정 열람은 각 여행의 Manager와 멤버만 할 수 있어요.
+          이 TripLog의 모든 여행이에요. 앱 관리자는 어떤 여행이든 <b>삭제</b>할 수 있고, 일정·댓글·후보지·초대까지 전부 지워져요.
+          초대와 멤버 변경은 각 여행의 Manager가 해요.
         </p>
       </div>
 

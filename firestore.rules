@@ -139,9 +139,8 @@ service cloud.firestore {
       allow get: if approved() && (uid() in resource.data.memberUids || hasPendingInvite(tripId));
       // Only "trips where I am a member" queries are allowed.
       allow list: if approved() && uid() in resource.data.memberUids;
-      // The app admin (Firebase owner) can list every trip document (title, dates, members)
-      // so they can delete trips. They still cannot read schedules, comments or wishlists
-      // of trips they are not a member of, and cannot invite or change members.
+      // The app admin (Firebase owner) has root access for viewing and deleting any trip,
+      // but invites, member changes and edits stay with each trip's Manager / Editors.
       allow list, get: if isOwner();
 
       allow create: if approved()
@@ -185,6 +184,8 @@ service cloud.firestore {
       }
 
       match /items/{itemId} {
+        // App admin (root): may read and delete everything under any trip, so deleting a trip removes it completely.
+        allow read, delete: if isOwner();
         allow read: if isMemberOf(tripId);
         allow create: if canEditTrip(tripId)
           && validItem(request.resource.data)
@@ -201,6 +202,8 @@ service cloud.firestore {
         allow delete: if canEditTrip(tripId);
 
         match /comments/{commentId} {
+          // App admin (root): may read and delete everything under any trip, so deleting a trip removes it completely.
+          allow read, delete: if isOwner();
           allow read: if isMemberOf(tripId);
           allow create: if isMemberOf(tripId)
             && request.resource.data.keys().hasOnly(['authorUid', 'authorName', 'text', 'createdAt'])
@@ -215,6 +218,8 @@ service cloud.firestore {
 
       // ---------------------------------------------------------------- wishlist
       match /wishlist/{wishId} {
+        // App admin (root): may read and delete everything under any trip, so deleting a trip removes it completely.
+        allow read, delete: if isOwner();
         allow read: if isMemberOf(tripId);
         allow create: if canEditTrip(tripId)
           && request.resource.data.keys().hasOnly(['title', 'category', 'cost', 'voters', 'createdBy', 'createdAt'])
@@ -242,6 +247,8 @@ service cloud.firestore {
 
       // ---------------------------------------------------------------- presence
       match /presence/{userId} {
+        // App admin (root): may read and delete everything under any trip, so deleting a trip removes it completely.
+        allow read, delete: if isOwner();
         allow read: if isMemberOf(tripId);
         allow create, update: if isMemberOf(tripId)
           && userId == uid()
