@@ -177,7 +177,7 @@ export function DocCanvas({ trip, days, role, online, totalCost, headcount }: Pr
                 ))}
               </select>
               <span className="text-[12px] tabular-nums" style={{ color: 'var(--text-muted)' }}>
-                지금 현지 {nowIn(trip.timeZone)} · {diffLabel(trip.timeZone, trip.startDate)}
+                현지시간 : {nowIn(trip.timeZone)} · {diffLabel(trip.timeZone, trip.startDate)}
               </span>
             </div>
           </PropRow>
