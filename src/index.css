@@ -276,14 +276,13 @@ select.notion-inline-input option {
   background-color: var(--text-muted) !important;
 }
 
-/* Delete button on schedule blocks: always visible, red on hover */
-.block-delete {
+/* Delete button in the item detail panel */
+.inspector-delete {
   color: var(--danger);
-  background-color: color-mix(in srgb, var(--danger) 8%, transparent);
-  border: 1px solid color-mix(in srgb, var(--danger) 25%, transparent);
+  border: 1px solid color-mix(in srgb, var(--danger) 30%, transparent);
   transition: background-color 0.12s ease, color 0.12s ease;
 }
-.block-delete:hover {
+.inspector-delete:hover {
   color: #fff;
   background-color: var(--danger);
 }

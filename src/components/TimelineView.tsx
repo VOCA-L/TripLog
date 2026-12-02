@@ -170,7 +170,6 @@ export function TimelineView({ trip, days, role, online }: Props) {
                       setHint(null);
                     }}
                     onDragOver={(after) => drag && drag.itemId !== item.id && setHint({ itemId: item.id, after })}
-                    onDelete={() => void removeItem(item.id, item.title)}
                     onDrop={(after) => {
                       setHint(null);
                       if (drag && drag.itemId !== item.id) void moveTo(day, item.id, after);
@@ -239,7 +238,6 @@ interface BlockProps {
   onDragEnd: () => void;
   onDragOver: (after: boolean) => void;
   onDrop: (after: boolean) => void;
-  onDelete: () => void;
 }
 
 function Block({ item, trip, selected, editor, editable, dragging, hint, ...h }: BlockProps) {
@@ -287,7 +285,7 @@ function Block({ item, trip, selected, editor, editable, dragging, hint, ...h }:
     >
       {editor && (
         <span
-          className="absolute -top-2 left-24 text-[10px] font-medium px-1.5 py-0.5 rounded"
+          className="absolute top-1.5 right-2 text-[10px] font-medium px-1.5 py-0.5 rounded"
           style={{ backgroundColor: 'var(--pill-purple-bg)', color: 'var(--pill-purple-text)' }}
         >
           {editor.name} 수정 중
@@ -318,22 +316,7 @@ function Block({ item, trip, selected, editor, editable, dragging, hint, ...h }:
       </div>
 
       <div className="shrink-0 flex flex-col items-end gap-1">
-        {/* Top-right: delete (Editors and the Manager) */}
-        {editable && (
-            <button
-              onClick={(e) => {
-                e.stopPropagation();
-                h.onDelete();
-              }}
-              onMouseDown={(e) => e.stopPropagation()}
-              draggable={false}
-              className="block-delete flex items-center gap-0.5 text-[11px] font-medium px-1.5 py-0.5 rounded"
-              title="이 일정 삭제 (Editor 이상)"
-            >
-              🗑 삭제
-            </button>
-          )}
-        <div className={`flex items-center gap-2.5 ${editor && !editable ? 'mt-4' : ''}`}>
+        <div className={`flex items-center gap-2.5 ${editor ? 'mt-4' : ''}`}>
         {item.commentCount > 0 && (
           <span className="text-[11px] tabular-nums" style={{ color: 'var(--text-muted)' }}>
             💬 {item.commentCount}

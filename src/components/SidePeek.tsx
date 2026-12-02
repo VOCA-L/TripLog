@@ -159,9 +159,8 @@ function Inspector({ trip, day, item, days, role }: { trip: Trip; day: DayGroup;
           {editable && (
             <button
               onClick={() => void remove()}
-              className="text-[11.5px] px-2 py-0.5 rounded hover-bg"
-              style={{ color: 'var(--danger)' }}
-              title="이 일정 삭제"
+              className="inspector-delete text-[12px] font-medium px-2.5 py-1 rounded"
+              title="이 일정 삭제 (Delete 키)"
             >
               🗑 일정 삭제
             </button>
