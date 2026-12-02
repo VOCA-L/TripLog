@@ -67,10 +67,13 @@ export function TripsHome({ onOpen }: { onOpen: (tripId: string) => void }) {
     <div className="h-screen flex flex-col">
       <header className="h-11 shrink-0 flex items-center justify-between px-4" style={{ borderBottom: '1px solid var(--border)' }}>
         <div className="flex items-center gap-2">
-          {/* The window title bar already shows the logo and "TripLog", so the header carries the tagline. */}
-          <span className="text-[13px] font-medium" style={{ color: 'var(--text-secondary)' }}>
-            당신을 위한, 우리를 위한 추억, 트립로그
-          </span>
+          <div
+            className="w-5 h-5 rounded flex items-center justify-center text-[11px] font-bold"
+            style={{ backgroundColor: 'var(--text-primary)', color: 'var(--bg-canvas)' }}
+          >
+            T
+          </div>
+          <span className="text-[13.5px] font-semibold">TripLog</span>
           {demo && (
             <span className="text-[11px] px-1.5 py-0.5 rounded" style={{ backgroundColor: 'var(--pill-amber-bg)', color: 'var(--pill-amber-text)' }}>
               데모 모드
