@@ -67,3 +67,15 @@ git grep --cached -n -I -E "AIza[0-9A-Za-z_-]{20,}|GOCSPX-|apps\.googleuserconte
 
 코드 서명 인증서는 유료라 쓰지 않습니다. 그래서 처음 설치할 때 "Windows의 PC 보호" 경고가 뜹니다 → **추가 정보 → 실행**.
 앱 안에서 받는 자동 업데이트는 보통 이 경고 없이 설치됩니다.
+
+## 모바일 웹 배포 (0.4.0부터)
+
+같은 코드를 휴대폰 브라우저에서도 쓸 수 있어요. 폭 768px 이하면 모바일 화면(아래 탭 바, ☰ 메뉴, 상세 시트, 지도 탭)으로 바뀌어요.
+
+- 주소: `https://<Firebase 프로젝트 ID>.web.app` (Firebase Hosting, Spark 무료)
+- 처음 한 번: PowerShell에서 `npx firebase login` (브라우저로 Google 로그인)
+- 프로젝트 지정: 로컬 `.firebaserc`에 프로젝트 ID (Git에는 안 올라감)
+- 배포: `npm run deploy:web` → 빌드 후 Firebase Hosting에 업로드
+- 로그인: `*.web.app` 주소는 Firebase가 승인된 도메인에 기본으로 넣어 둬요. 폰에서 팝업이 막히면 페이지 이동 방식으로 자동 전환돼요
+- 보안 규칙은 앱과 웹이 같아요. 웹이라고 따로 열리는 권한은 없어요
+- **주의**: 이 PC는 공인 IP라서 개발 서버를 `--host`로 외부에 열지 마세요. 폰 확인은 Hosting 주소로 하세요

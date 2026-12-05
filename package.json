@@ -1,7 +1,7 @@
 {
   "name": "triplog",
   "private": true,
-  "version": "0.3.0",
+  "version": "0.4.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -13,7 +13,8 @@
     "app:build": "tauri build && node scripts/copy-release.mjs",
     "test:rules": "firebase emulators:exec --only firestore --project demo-triplog \"node scripts/rules-test.mjs\"",
     "release:copy": "node scripts/copy-release.mjs",
-    "release": "node scripts/release.mjs"
+    "release": "node scripts/release.mjs",
+    "deploy:web": "vite build && firebase deploy --only hosting"
   },
   "dependencies": {
     "@fabianlars/tauri-plugin-oauth": "^2.0.0",

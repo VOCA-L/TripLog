@@ -47,4 +47,5 @@ firestore.rules  보안 규칙
 | `npm run dev` | 브라우저에서 개발 (http://localhost:1420) |
 | `npm run app:dev` | 데스크톱 앱 창으로 개발 (Rust 필요) |
 | `npm run app:build` | 설치 파일 만들기 → `Release/` 폴더에 설치 파일과 안내문 복사 |
+| `npm run deploy:web` | 모바일 웹을 Firebase Hosting에 배포 |
 | `npm run typecheck` | 타입 검사 |
