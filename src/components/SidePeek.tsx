@@ -3,7 +3,9 @@ import { useSession } from '../data/RepoContext';
 import type { Category, Comment, Item, ItemStatus, Role, Trip } from '../data/types';
 import { CATEGORIES, STATUSES, canEdit } from '../data/types';
 import type { DayGroup } from '../hooks/useTripData';
-import { UNDATED } from '../hooks/useTripData';
+import { PREPAID, UNDATED } from '../hooks/useTripData';
+import { prepaidParticipants } from '../lib/split';
+import { formatKRW } from '../lib/format';
 import { useSyncedField } from '../hooks/useSyncedField';
 import { relativeTime } from '../lib/dates';
 import { useUi } from '../state/ui';
@@ -21,7 +23,11 @@ interface Props {
 export function SidePeek({ trip, days, role }: Props) {
   const ui = useUi();
   const selected = days.flatMap((d) => d.items.map((item) => ({ day: d, item }))).find((r) => r.item.id === ui.selectedItemId);
-  const mapDay = selected?.day ?? days.find((d) => d.key === ui.activeDay) ?? days[0];
+  const realDays = days.filter((d) => d.key !== PREPAID);
+  const mapDay =
+    (selected && selected.day.key !== PREPAID ? selected.day : undefined) ??
+    realDays.find((d) => d.key === ui.activeDay) ??
+    realDays[0];
 
   const [dragging, setDragging] = useState<'width' | 'height' | null>(null);
   const panelRef = useRef<HTMLElement>(null);
@@ -284,6 +290,10 @@ function Inspector({ trip, day, item, days, role }: { trip: Trip; day: DayGroup;
             onFocus={onFocus}
             onBlur={onBlur}
           />
+          {item.prepaid ? (
+            <ParticipantsRow trip={trip} item={item} editable={editable} onChange={(participants) => save({ participants })} />
+          ) : (
+            <>
           <Row label="날짜">
             <select
               disabled={!editable}
@@ -298,7 +308,7 @@ function Inspector({ trip, day, item, days, role }: { trip: Trip; day: DayGroup;
               className="notion-inline-input flex-1"
             >
               {days
-                .filter((d) => d.key !== UNDATED)
+                .filter((d) => d.key !== UNDATED && d.key !== PREPAID)
                 .map((d) => (
                   <option key={d.key} value={d.key}>
                     {d.short} · {d.label}
@@ -326,6 +336,8 @@ function Inspector({ trip, day, item, days, role }: { trip: Trip; day: DayGroup;
               />
             </div>
           </Row>
+            </>
+          )}
           <Row label="카테고리">
             <select
               disabled={!editable}
@@ -494,6 +506,61 @@ function Comments({ trip, item }: { trip: Trip; item: Item }) {
           등록
         </button>
       </form>
+    </div>
+  );
+}
+
+/** Pre-paid item: choose who shares this cost. */
+function ParticipantsRow({
+  trip,
+  item,
+  editable,
+  onChange,
+}: {
+  trip: Trip;
+  item: Item;
+  editable: boolean;
+  onChange: (participants: string[]) => void;
+}) {
+  const chosen = prepaidParticipants(trip, item);
+  const each = Math.round((Number(item.cost) || 0) / Math.max(1, chosen.length));
+  const toggle = (uid: string) => {
+    const next = chosen.includes(uid) ? chosen.filter((u) => u !== uid) : [...chosen, uid];
+    if (next.length === 0) return; // at least one person pays
+    onChange(next);
+  };
+  return (
+    <div className="flex items-start pt-0.5">
+      <span className="w-20 shrink-0 pt-1" style={{ color: 'var(--text-muted)' }}>
+        함께 낸 사람
+      </span>
+      <div className="flex-1 space-y-1">
+        <div className="flex flex-wrap gap-1">
+          {trip.memberUids.map((uid) => {
+            const m = trip.members[uid];
+            if (!m) return null;
+            const on = chosen.includes(uid);
+            return (
+              <button
+                key={uid}
+                disabled={!editable}
+                onClick={() => toggle(uid)}
+                className="flex items-center gap-1 text-[12px] px-2 py-0.5 rounded-full transition-colors"
+                style={{
+                  border: `1px solid ${on ? 'var(--accent)' : 'var(--border)'}`,
+                  backgroundColor: on ? 'var(--accent-soft)' : 'transparent',
+                  color: on ? 'var(--accent)' : 'var(--text-muted)',
+                }}
+              >
+                {on ? '✓' : '+'} {m.name}
+              </button>
+            );
+          })}
+        </div>
+        <div className="text-[11.5px] tabular-nums" style={{ color: 'var(--text-muted)' }}>
+          {chosen.length}명이 나눠서 1인당 {formatKRW(each)}
+        </div>
+      </div>
     </div>
   );
 }

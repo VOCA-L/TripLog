@@ -1,4 +1,4 @@
-import type { Comment, Invite, Item, Me, Presence, Trip, Wish } from './types';
+import type { Comment, Expense, Invite, Item, Me, Presence, Trip, Wish } from './types';
 
 /** Sample data for the offline demo, based on the design reference (Tokyo trip). */
 
@@ -116,6 +116,8 @@ export function demoSeed() {
     place: DEMO_PLACES[id]?.place ?? null,
     cancelled: false,
     cancelReason: '',
+    prepaid: false,
+    participants: [],
     updatedBy: assigneeUid,
     updatedAt: now - 30 * min,
   });
@@ -131,6 +133,21 @@ export function demoSeed() {
     it('d3-1', '2026-10-16', '10:00', '12:00', 'spot', '메이지 신궁 & 오모테산도 산책', '블루보틀 아오야마점 모닝 커피', '확정', 27000, MINSU.uid, { x: 106, y: 134 }),
     it('d3-2', '2026-10-16', '13:30', '15:00', 'food', '시부야 히키니쿠 토 코메 (함바그)', '당일 오전 9시 온라인 선착순 예약', '결제필요', 63000, JIEUN.uid, { x: 118, y: 162 }),
   ];
+
+  // Pre-paid before the trip: who shares each cost.
+  const pre = (id: string, title: string, category: Item['category'], cost: number, participants: string[], status: Item['status'], memo: string): Item => ({
+    ...it(id, '', '', '', category, title, memo, status, cost, DEMO_ME.uid, { x: 0, y: 0 }),
+    date: null,
+    mapPos: null,
+    address: '',
+    place: null,
+    prepaid: true,
+    participants,
+  });
+  items.push(
+    pre('p-1', '인천 ↔ 하네다 왕복 항공권', 'move', 1050000, [DEMO_ME.uid, MINSU.uid, JIEUN.uid], '예약완료', '대한항공 KE2101 / KE2102'),
+    pre('p-2', '디즈니씨 입장권', 'spot', 190000, [DEMO_ME.uid, JIEUN.uid], '결제필요', '민수는 불참'),
+  );
 
   const wish = (id: string, title: string, category: Wish['category'], cost: number, voters: string[], i: number): Wish => ({
     id,
@@ -195,7 +212,14 @@ export function demoSeed() {
     ],
   };
 
+  const expenses: Expense[] = [
+    { id: 'e1', ownerUid: DEMO_ME.uid, title: '편의점 간식', amount: 8500, date: '2026-10-14', memo: '', createdAt: now - 5 * min },
+    { id: 'e2', ownerUid: DEMO_ME.uid, title: '기념품 (손수건)', amount: 22000, date: '2026-10-15', memo: '엄마 선물', createdAt: now - 4 * min },
+    { id: 'e3', ownerUid: MINSU.uid, title: '카메라 필름', amount: 15000, date: '2026-10-14', memo: '', createdAt: now - 3 * min },
+  ];
+
   return {
+    expenses: { [tokyo.id]: expenses },
     trips: [tokyo, busan, jeju],
     items: { [tokyo.id]: items, [busan.id]: [] as Item[] },
     wishes: { [tokyo.id]: wishes },

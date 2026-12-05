@@ -1,6 +1,7 @@
 import { newId } from '../lib/ids';
-import type { ErrorHandler, ItemDraft, ItemPatch, NewTripInput, Repo, TripPatch, WishDraft } from './repo';
+import type { ErrorHandler, ExpenseDraft, ItemDraft, ItemPatch, NewTripInput, Repo, TripPatch, WishDraft } from './repo';
 import type {
+  Expense,
   AccountStatus,
   AppConfig,
   Comment,
@@ -33,6 +34,7 @@ export class MemoryRepo implements Repo {
   private invites = new Map<string, Invite & { managerUid: string }>();
   private presence = new Map<string, Map<string, Presence>>();
   private listeners = new Set<() => void>();
+  private expenses = new Map<string, Expense[]>();
 
   constructor() {
     const seed = demoSeed();
@@ -41,6 +43,7 @@ export class MemoryRepo implements Repo {
     Object.entries(seed.wishes).forEach(([tid, list]) => this.wishes.set(tid, new Map(list.map((w) => [w.id, w]))));
     Object.entries(seed.comments).forEach(([k, list]) => this.comments.set(k, list));
     seed.invites.forEach((i) => this.invites.set(i.id, i));
+    Object.entries(seed.expenses).forEach(([tid, list]) => this.expenses.set(tid, list));
     Object.entries(seed.presence).forEach(([tid, list]) =>
       this.presence.set(tid, new Map(list.map((p) => [p.uid, p]))),
     );
@@ -158,6 +161,26 @@ export class MemoryRepo implements Repo {
   async promoteWish(me: Me, tripId: string, wish: Wish, draft: ItemDraft) {
     this.wishMap(tripId).delete(wish.id);
     return this.addItem(me, tripId, draft);
+  }
+
+  // ---------------------------------------------------------------- Personal expenses
+  watchExpenses(tripId: string, cb: (e: Expense[]) => void, _e?: ErrorHandler) {
+    return this.watch(() => this.expenses.get(tripId) ?? [], cb);
+  }
+  async addExpense(me: Me, tripId: string, draft: ExpenseDraft) {
+    const list = this.expenses.get(tripId) ?? [];
+    list.push({ ...draft, id: newId(), ownerUid: me.uid, createdAt: Date.now() });
+    this.expenses.set(tripId, list);
+    this.emit();
+  }
+  async updateExpense(tripId: string, id: string, patch: Partial<ExpenseDraft>) {
+    const e = (this.expenses.get(tripId) ?? []).find((x) => x.id === id);
+    if (e) Object.assign(e, patch);
+    this.emit();
+  }
+  async deleteExpense(tripId: string, id: string) {
+    this.expenses.set(tripId, (this.expenses.get(tripId) ?? []).filter((x) => x.id !== id));
+    this.emit();
   }
 
   // ---------------------------------------------------------------- Comments

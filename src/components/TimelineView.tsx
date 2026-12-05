@@ -3,7 +3,8 @@ import { useSession } from '../data/RepoContext';
 import type { Item, Presence, Role, Trip } from '../data/types';
 import { CATEGORIES, canEdit } from '../data/types';
 import type { DayGroup } from '../hooks/useTripData';
-import { UNDATED } from '../hooks/useTripData';
+import { PREPAID, UNDATED } from '../hooks/useTripData';
+import { prepaidParticipants } from '../lib/split';
 import { formatKRW, memberColor } from '../lib/format';
 import { diffToKorea, toKorea } from '../lib/timezone';
 import { orderAtEnd, orderBetween } from '../lib/order';
@@ -49,13 +50,14 @@ export function TimelineView({ trip, days, role, online }: Props) {
   const editingBy = (itemId: string) => online.find((p) => p.editingItemId === itemId);
 
   const addItem = async (day: DayGroup) => {
+    const isPre = day.key === PREPAID;
     const id = await repo.addItem(me, trip.id, {
-      date: day.key === UNDATED ? null : day.key,
+      date: day.key === UNDATED || isPre ? null : day.key,
       order: orderAtEnd(day.items.map((i) => i.order)),
-      start: '15:00',
-      end: '16:30',
-      category: 'spot',
-      title: '새 일정',
+      start: isPre ? '' : '15:00',
+      end: isPre ? '' : '16:30',
+      category: isPre ? 'stay' : 'spot',
+      title: isPre ? '새 사전결제' : '새 일정',
       memo: '',
       status: '검토중',
       cost: 0,
@@ -65,6 +67,8 @@ export function TimelineView({ trip, days, role, online }: Props) {
       place: null,
       cancelled: false,
       cancelReason: '',
+      prepaid: isPre,
+      participants: isPre ? [...trip.memberUids] : [],
     });
     setCollapsed((c) => ({ ...c, [day.key]: false }));
     ui.select(id, day.key);
@@ -109,6 +113,9 @@ export function TimelineView({ trip, days, role, online }: Props) {
    */
   const moveTo = async (day: DayGroup, targetId: string | null, after: boolean) => {
     if (!drag) return;
+    // Pre-payments stay in their own section; schedule items can't be dropped into it.
+    const dragged = days.flatMap((d) => d.items).find((i) => i.id === drag.itemId);
+    if (day.key === PREPAID || dragged?.prepaid) return;
     const moved = days.flatMap((d) => d.items).find((i) => i.id === drag.itemId);
     if (!moved) return;
     const list = day.items.filter((i) => i.id !== drag.itemId);
@@ -153,7 +160,7 @@ export function TimelineView({ trip, days, role, online }: Props) {
                   ▼
                 </span>
                 <span>
-                  {day.key === UNDATED ? day.label : `${day.short} · ${day.label}`}
+                  {day.key === PREPAID ? '💳 사전결제' : day.key === UNDATED ? day.label : `${day.short} · ${day.label}`}
                 </span>
               </button>
               <span className="text-[12px] tabular-nums" style={{ color: 'var(--text-muted)' }}>
@@ -207,7 +214,11 @@ export function TimelineView({ trip, days, role, online }: Props) {
                       setDrag(null);
                     }}
                   >
-                    {drag ? '여기에 놓기' : '아직 일정이 없습니다.'}
+                    {day.key === PREPAID
+                      ? '항공권, 숙소처럼 여행 전에 미리 결제한 항목을 넣어 두세요. 항목마다 함께 낸 사람을 고를 수 있어요.'
+                      : drag
+                        ? '여기에 놓기'
+                        : '아직 일정이 없습니다.'}
                   </div>
                 )}
 
@@ -223,7 +234,7 @@ export function TimelineView({ trip, days, role, online }: Props) {
                     className="w-full text-left px-6 py-1.5 rounded-md text-[13px] hover-bg"
                     style={{ color: 'var(--text-muted)' }}
                   >
-                    + 새 일정 추가
+                    {day.key === PREPAID ? '+ 사전결제 추가' : '+ 새 일정 추가'}
                   </button>
                 )}
               </div>
@@ -281,7 +292,7 @@ function Block({ item, trip, selected, editor, editable, dragging, hint, showKor
     <div
       className={cls}
       style={editor ? ({ '--collab-color': memberColor(editor.color) } as React.CSSProperties) : undefined}
-      draggable={editable}
+      draggable={editable && !item.prepaid}
       onClick={h.onClick}
       onDragStart={(e) => {
         e.dataTransfer.effectAllowed = 'move';
@@ -318,7 +329,11 @@ function Block({ item, trip, selected, editor, editable, dragging, hint, showKor
         <IconGrip />
       </div>
 
-      <TimeCell item={item} tz={trip.timeZone} showKorea={showKorea} onToggle={timeToggle} />
+      {item.prepaid ? (
+        <ParticipantsCell item={item} trip={trip} />
+      ) : (
+        <TimeCell item={item} tz={trip.timeZone} showKorea={showKorea} onToggle={timeToggle} />
+      )}
 
       <div className="flex-1 min-w-0 pr-2" style={item.cancelled ? { opacity: 0.6 } : undefined}>
         <div className="flex items-center gap-1.5">
@@ -388,6 +403,25 @@ function TimeCell({ item, tz, showKorea, onToggle }: { item: Item; tz: string; s
           {showKorea ? `한국 시간${shift ? ` (${shift > 0 ? '+' : ''}${shift}일)` : ''}` : '현지 시간'}
         </div>
       )}
+    </div>
+  );
+}
+
+/** Pre-paid items: who shares the cost, instead of a time. */
+function ParticipantsCell({ item, trip }: { item: Item; trip: Trip }) {
+  const people = prepaidParticipants(trip, item);
+  const each = Math.round((Number(item.cost) || 0) / Math.max(1, people.length));
+  return (
+    <div className="w-[92px] shrink-0 pt-0.5" title={people.map((u) => trip.members[u]?.name ?? '?').join(', ')}>
+      <div className="flex -space-x-1">
+        {people.slice(0, 5).map((u) => {
+          const m = trip.members[u];
+          return m ? <Avatar key={u} name={m.name} color={m.color} size={18} ring /> : null;
+        })}
+      </div>
+      <div className="text-[10.5px] mt-0.5 tabular-nums" style={{ color: 'var(--text-muted)' }}>
+        {people.length}명 · 1인 {formatKRW(each)}
+      </div>
     </div>
   );
 }

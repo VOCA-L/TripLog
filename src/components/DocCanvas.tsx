@@ -1,13 +1,15 @@
 import { useSession } from '../data/RepoContext';
-import type { Presence, Role, Trip } from '../data/types';
+import type { Expense, Presence, Role, Trip } from '../data/types';
 import { canEdit, roleOf } from '../data/types';
 import type { DayGroup } from '../hooks/useTripData';
 import { useSyncedField } from '../hooks/useSyncedField';
 import { formatTripPeriod } from '../lib/dates';
 import { formatKRW, memberColor } from '../lib/format';
+import type { TripTotals } from '../lib/split';
 import { diffLabel, diffToKorea, nowIn, TIME_ZONES } from '../lib/timezone';
 import { useUi } from '../state/ui';
 import { IconCalendar, IconClock, IconDollar, IconList, IconTable, IconUsers } from './Icons';
+import { PersonalView } from './PersonalView';
 import { TableView } from './TableView';
 import { TimelineView } from './TimelineView';
 
@@ -18,6 +20,8 @@ interface Props {
   online: Presence[];
   totalCost: number;
   headcount: number;
+  totals: TripTotals;
+  expenses: Expense[];
 }
 
 function PropRow({ icon, label, children }: { icon: React.ReactNode; label: string; children: React.ReactNode }) {
@@ -32,7 +36,7 @@ function PropRow({ icon, label, children }: { icon: React.ReactNode; label: stri
   );
 }
 
-export function DocCanvas({ trip, days, role, online, totalCost, headcount }: Props) {
+export function DocCanvas({ trip, days, role, online, totalCost, headcount, totals, expenses }: Props) {
   const { repo, me } = useSession();
   const ui = useUi();
   const editable = canEdit(role);
@@ -48,7 +52,7 @@ export function DocCanvas({ trip, days, role, online, totalCost, headcount }: Pr
     save({ startDate, endDate });
   };
 
-  const perPerson = Math.round(totalCost / Math.max(1, headcount));
+  const perPerson = Math.round(totals.sharedTotal / Math.max(1, headcount));
 
   return (
     <main className="flex-1 min-w-0 overflow-y-auto px-6 sm:px-12 py-10" style={{ backgroundColor: 'var(--bg-canvas)' }}>
@@ -137,7 +141,11 @@ export function DocCanvas({ trip, days, role, online, totalCost, headcount }: Pr
           <PropRow icon={<IconDollar />} label="총 예상 예산">
             <div className="flex items-center gap-2 px-1.5 flex-wrap">
               <span className="font-medium tabular-nums">
-                {formatKRW(totalCost)} (1인당 {formatKRW(perPerson)})
+                {formatKRW(totalCost)}
+                <span className="font-normal" style={{ color: 'var(--text-muted)' }}>
+                  {' '}
+                  (공용 1인당 {formatKRW(perPerson)} · 내 부담 {formatKRW(totals.byPerson.get(me.uid)?.total ?? 0)})
+                </span>
               </span>
               {editable && (
                 <label className="flex items-center gap-1 text-[12px]" style={{ color: 'var(--text-muted)' }}>
@@ -188,6 +196,7 @@ export function DocCanvas({ trip, days, role, online, totalCost, headcount }: Pr
             [
               ['timeline', '타임라인', <IconList key="i" />],
               ['table', '예산 표', <IconTable key="t" />],
+              ['personal', '개인 소비 내역', <IconUsers key="p" size={14} />],
             ] as const
           ).map(([key, label, icon]) => {
             const active = ui.dbView === key;
@@ -206,7 +215,7 @@ export function DocCanvas({ trip, days, role, online, totalCost, headcount }: Pr
               </button>
             );
           })}
-          {diffToKorea(trip.timeZone, trip.startDate) !== 0 && (
+          {ui.dbView === 'timeline' && diffToKorea(trip.timeZone, trip.startDate) !== 0 && (
             <div className="ml-auto flex items-center gap-1 pb-1 text-[12px]" title="일정 시간을 현지 시간 또는 한국 시간으로 보기 (시간 칸을 누르면 그 일정만 바꿔 볼 수 있어요)">
               {(
                 [
@@ -234,8 +243,10 @@ export function DocCanvas({ trip, days, role, online, totalCost, headcount }: Pr
         <div className="pb-20">
           {ui.dbView === 'timeline' ? (
             <TimelineView trip={trip} days={days} role={role} online={online} />
-          ) : (
+          ) : ui.dbView === 'table' ? (
             <TableView trip={trip} days={days} />
+          ) : (
+            <PersonalView trip={trip} days={days} totals={totals} expenses={expenses} />
           )}
         </div>
       </div>

@@ -168,12 +168,32 @@ await step('friend accepts invite', async () => {
 await step('friend edits item', () => updateDoc(doc(f, 'trips', tripId, 'items', itemRef.id), { memo: 'by friend', updatedBy: FRIEND.uid, updatedAt: serverTimestamp() }));
 await step('friend cannot delete trip', () => deleteDoc(doc(f, 'trips', tripId)), 'deny');
 
+console.log('Pre-payments and personal expenses');
+await step('owner adds pre-paid item for some members', () =>
+  setDoc(doc(collection(o, 'trips', tripId, 'items')), {
+    date: null, order: 1, start: '', end: '', category: 'move', title: '항공권', memo: '', status: '예약완료',
+    cost: 900000, assigneeUid: OWNER.uid, mapPos: null, address: '', place: null, cancelled: false, cancelReason: '',
+    prepaid: true, participants: [OWNER.uid, FRIEND.uid], commentCount: 0, updatedBy: OWNER.uid, updatedAt: serverTimestamp(),
+  }));
+const exRef = doc(collection(f, 'trips', tripId, 'expenses'));
+await step('friend adds own personal expense', () =>
+  setDoc(exRef, { ownerUid: FRIEND.uid, title: '기념품', amount: 12000, date: null, memo: '', createdAt: serverTimestamp() }));
+await step('owner (member) can read all expenses', () => getDocs(collection(o, 'trips', tripId, 'expenses')));
+await step('owner cannot add an expense as friend', () =>
+  setDoc(doc(collection(o, 'trips', tripId, 'expenses')), { ownerUid: FRIEND.uid, title: 'x', amount: 1, date: null, memo: '', createdAt: serverTimestamp() }), 'deny');
+await step('owner cannot edit the expense of friend', () => updateDoc(doc(o, 'trips', tripId, 'expenses', exRef.id), { amount: 1 }), 'deny');
+await step('friend edits own expense', () => updateDoc(exRef, { amount: 15000 }));
+await step('negative amount is rejected', () => updateDoc(exRef, { amount: -5 }), 'deny');
+await step('stranger cannot read expenses', () => getDocs(collection(s, 'trips', tripId, 'expenses')), 'deny');
+
 console.log('Manager deletes trip');
 await step('owner deletes comments + item + presence + trip', async () => {
   const b = writeBatch(o);
   for (const c of (await getDocs(collection(o, 'trips', tripId, 'items', itemRef.id, 'comments'))).docs) b.delete(c.ref);
   b.delete(doc(o, 'trips', tripId, 'items', itemRef.id));
   for (const p of (await getDocs(collection(o, 'trips', tripId, 'presence'))).docs) b.delete(p.ref);
+  for (const x of (await getDocs(collection(o, 'trips', tripId, 'expenses'))).docs) b.delete(x.ref);
+  for (const x of (await getDocs(collection(o, 'trips', tripId, 'items'))).docs) b.delete(x.ref);
   await b.commit();
   await deleteDoc(doc(o, 'trips', tripId));
 });

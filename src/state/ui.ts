@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 
 export type Theme = 'light' | 'dark';
-export type DbView = 'timeline' | 'table';
+export type DbView = 'timeline' | 'table' | 'personal';
 export type MapStyle = 'color' | 'minimal';
 export type ShareTab = 'members' | 'invites' | 'trip';
 export type TimeView = 'local' | 'korea';

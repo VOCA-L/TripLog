@@ -162,7 +162,9 @@ service cloud.firestore {
       function validItem(d) {
         return d.keys().hasOnly(['date', 'order', 'start', 'end', 'category', 'title', 'memo', 'status',
                                  'cost', 'assigneeUid', 'commentCount', 'mapPos', 'address', 'place',
-                                 'cancelled', 'cancelReason', 'updatedBy', 'updatedAt'])
+                                 'cancelled', 'cancelReason', 'prepaid', 'participants', 'updatedBy', 'updatedAt'])
+          && (!('prepaid' in d) || d.prepaid is bool)
+          && (!('participants' in d) || (d.participants is list && d.participants.size() <= 50))
           && (!('cancelled' in d) || d.cancelled is bool)
           && (!('cancelReason' in d) || isShortString(d.cancelReason, 500))
           // address / place were added later, so older items may not have them.
@@ -246,6 +248,33 @@ service cloud.firestore {
               (request.resource.data.voters == resource.data.voters.removeAll([uid()]))
             ));
         allow delete: if canEditTrip(tripId);
+      }
+
+      // ---------------------------------------------------------------- personal expenses
+      // Every member can see everyone's personal spending (for the per-person totals),
+      // but each person adds, edits and deletes only their own.
+      function validExpense(d) {
+        return d.keys().hasOnly(['ownerUid', 'title', 'amount', 'date', 'memo', 'createdAt'])
+          && isShortString(d.title, 200)
+          && d.amount is number && d.amount >= 0 && d.amount <= 1000000000
+          && (d.date == null || isShortString(d.date, 10))
+          && isShortString(d.memo, 500);
+      }
+
+      match /expenses/{expenseId} {
+        // App admin (root): may read and delete everything under any trip.
+        allow read, delete: if isOwner();
+        allow read: if isMemberOf(tripId);
+        allow create: if isMemberOf(tripId)
+          && request.resource.data.ownerUid == uid()
+          && validExpense(request.resource.data);
+        allow update: if isMemberOf(tripId)
+          && resource.data.ownerUid == uid()
+          && request.resource.data.ownerUid == uid()
+          && validExpense(request.resource.data);
+        // Owner deletes their own; the trip's Manager may clean up when deleting the trip.
+        allow delete: if signedIn()
+          && (resource.data.ownerUid == uid() || tripDoc(tripId).data.managerUid == uid());
       }
 
       // ---------------------------------------------------------------- presence

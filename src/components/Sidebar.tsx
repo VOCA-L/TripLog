@@ -3,7 +3,7 @@ import { useSession } from '../data/RepoContext';
 import type { Category, Trip, Wish } from '../data/types';
 import { CATEGORIES, canEdit, type Role } from '../data/types';
 import type { DayGroup } from '../hooks/useTripData';
-import { UNDATED } from '../hooks/useTripData';
+import { PREPAID, UNDATED } from '../hooks/useTripData';
 import { formatKRW } from '../lib/format';
 import { orderAtEnd } from '../lib/order';
 import { useUi } from '../state/ui';
@@ -14,12 +14,14 @@ interface Props {
   days: DayGroup[];
   wishes: Wish[];
   role: Role | null;
+  /** Group budget (shared + pre-paid) and my own total. */
   totalCost: number;
   headcount: number;
+  myTotal: number;
   onHome: () => void;
 }
 
-export function Sidebar({ trip, days, wishes, role, totalCost, headcount, onHome }: Props) {
+export function Sidebar({ trip, days, wishes, role, totalCost, headcount, myTotal, onHome }: Props) {
   const { repo, me } = useSession();
   const ui = useUi();
   const editable = canEdit(role);
@@ -27,7 +29,7 @@ export function Sidebar({ trip, days, wishes, role, totalCost, headcount, onHome
   const [newWish, setNewWish] = useState('');
   const [newCat, setNewCat] = useState<Category>('spot');
 
-  const activeDay = ui.activeDay ?? days[0]?.key ?? null;
+  const activeDay = ui.activeDay ?? days.find((d) => d.key !== PREPAID)?.key ?? null;
 
   const goDay = (key: string) => {
     ui.setActiveDay(key);
@@ -38,7 +40,8 @@ export function Sidebar({ trip, days, wishes, role, totalCost, headcount, onHome
   };
 
   const promote = async (w: Wish) => {
-    const target = days.find((d) => d.key === activeDay && d.key !== UNDATED) ?? days.find((d) => d.key !== UNDATED);
+    const isDay = (k: string) => k !== UNDATED && k !== PREPAID;
+    const target = days.find((d) => d.key === activeDay && isDay(d.key)) ?? days.find((d) => isDay(d.key));
     const date = target?.key ?? null;
     const id = await repo.promoteWish(me, trip.id, w, {
       date,
@@ -56,6 +59,8 @@ export function Sidebar({ trip, days, wishes, role, totalCost, headcount, onHome
       place: null,
       cancelled: false,
       cancelReason: '',
+      prepaid: false,
+      participants: [],
     });
     ui.select(id, date ?? UNDATED);
     ui.toast(`"${w.title}" → ${target?.short ?? '날짜 미정'}에 추가됨`);
@@ -148,7 +153,7 @@ export function Sidebar({ trip, days, wishes, role, totalCost, headcount, onHome
                       📄
                     </span>
                     <span className="truncate">
-                      {d.short} · {d.key === UNDATED ? '날짜 미정' : d.label.replace(/ \(.\)$/, '')}
+                      {d.key === PREPAID ? '💳 사전결제' : `${d.short} · ${d.key === UNDATED ? '날짜 미정' : d.label.replace(/ \(.\)$/, '')}`}
                     </span>
                   </span>
                   <span className="text-[11px] tabular-nums" style={{ color: 'var(--text-muted)' }}>
@@ -262,7 +267,7 @@ export function Sidebar({ trip, days, wishes, role, totalCost, headcount, onHome
         </div>
         <div className="text-[15px] font-semibold tabular-nums">{formatKRW(totalCost)}</div>
         <div className="text-[11px] tabular-nums mt-0.5" style={{ color: 'var(--text-secondary)' }}>
-          1인당 {formatKRW(Math.round(totalCost / Math.max(1, headcount)))}
+          내 부담 {formatKRW(myTotal)} <span style={{ color: 'var(--text-muted)' }}>(개인 소비 포함)</span>
         </div>
       </div>
     </aside>

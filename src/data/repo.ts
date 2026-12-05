@@ -1,5 +1,6 @@
 import type { UsageCounts, UsageDay } from '../lib/usage';
 import type {
+  Expense,
   AccountStatus,
   AppConfig,
   UserAccount,
@@ -32,6 +33,7 @@ export type TripPatch = Partial<
 export type ItemDraft = Omit<Item, 'id' | 'updatedAt' | 'updatedBy' | 'commentCount'>;
 export type ItemPatch = Partial<Omit<Item, 'id' | 'updatedAt' | 'updatedBy' | 'commentCount'>>;
 export type WishDraft = Pick<Wish, 'title' | 'category' | 'cost'>;
+export type ExpenseDraft = Pick<Expense, 'title' | 'amount' | 'date' | 'memo'>;
 
 /**
  * Everything the UI needs from storage. Two implementations:
@@ -66,6 +68,12 @@ export interface Repo {
   deleteWish(tripId: string, wishId: string): Promise<void>;
   /** Moves a wish into the schedule in one atomic write. */
   promoteWish(me: Me, tripId: string, wish: Wish, draft: ItemDraft): Promise<string>;
+
+  // Personal expenses (each member adds only their own; all members can read)
+  watchExpenses(tripId: string, cb: (e: Expense[]) => void, onError?: ErrorHandler): Unsubscribe;
+  addExpense(me: Me, tripId: string, draft: ExpenseDraft): Promise<void>;
+  updateExpense(tripId: string, id: string, patch: Partial<ExpenseDraft>): Promise<void>;
+  deleteExpense(tripId: string, id: string): Promise<void>;
 
   // Comments (only for the selected item)
   watchComments(tripId: string, itemId: string, cb: (c: Comment[]) => void, onError?: ErrorHandler): Unsubscribe;

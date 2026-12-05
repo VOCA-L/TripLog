@@ -87,6 +87,10 @@ export interface Item {
   /** Cancelled plans stay visible (struck through) but leave the budget and the route. */
   cancelled: boolean;
   cancelReason: string;
+  /** Pre-paid before the trip (flights, hotels...). Shown in the "사전결제" section, not on a day. */
+  prepaid: boolean;
+  /** Who shares a pre-paid item's cost. Empty = every member. */
+  participants: string[];
   updatedBy: string;
   updatedAt: number;
 }
@@ -200,4 +204,16 @@ export interface UserAccount {
   viaInvite: string | null;
   requestedAt: number;
   decidedAt: number | null;
+}
+
+/** A personal expense: each member adds only their own; every member can see them. */
+export interface Expense {
+  id: string;
+  ownerUid: string;
+  title: string;
+  amount: number;
+  /** ISO date of a trip day, or null. */
+  date: string | null;
+  memo: string;
+  createdAt: number;
 }

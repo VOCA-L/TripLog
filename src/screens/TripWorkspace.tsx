@@ -7,6 +7,7 @@ import { Sidebar } from '../components/Sidebar';
 import { TopBar } from '../components/TopBar';
 import { useSession } from '../data/RepoContext';
 import { useTripData } from '../hooks/useTripData';
+import { computeTotals } from '../lib/split';
 import { useUi } from '../state/ui';
 
 const HEARTBEAT_MS = 2 * 60 * 1000;
@@ -14,7 +15,7 @@ const HEARTBEAT_MS = 2 * 60 * 1000;
 export function TripWorkspace({ tripId, onHome }: { tripId: string; onHome: () => void }) {
   const { repo, me } = useSession();
   const ui = useUi();
-  const { trip, items, days, wishes, online, role, error } = useTripData(tripId);
+  const { trip, items, days, wishes, expenses, online, role, error } = useTripData(tripId);
 
   useEffect(() => {
     ui.resetTripView();
@@ -73,7 +74,8 @@ export function TripWorkspace({ tripId, onHome }: { tripId: string; onHome: () =
     return () => window.removeEventListener('keydown', onKey);
   }, [ui]);
 
-  const totalCost = useMemo(() => items.reduce((a, i) => a + (i.cancelled ? 0 : Number(i.cost) || 0), 0), [items]);
+  const totals = useMemo(() => (trip ? computeTotals(trip, items, expenses) : null), [trip, items, expenses]);
+  const totalCost = totals?.commonTotal ?? 0;
   const itemTitle = (id: string) => items.find((i) => i.id === id)?.title;
 
   if (trip === undefined) {
@@ -96,11 +98,29 @@ export function TripWorkspace({ tripId, onHome }: { tripId: string; onHome: () =
 
   return (
     <div className="flex h-screen w-screen">
-      <Sidebar trip={trip} days={days} wishes={wishes} role={role} totalCost={totalCost} headcount={headcount} onHome={onHome} />
+      <Sidebar
+        trip={trip}
+        days={days}
+        wishes={wishes}
+        role={role}
+        totalCost={totalCost}
+        headcount={headcount}
+        myTotal={totals?.byPerson.get(me.uid)?.total ?? 0}
+        onHome={onHome}
+      />
       <div className="flex-1 min-w-0 flex flex-col h-full overflow-hidden">
         <TopBar trip={trip} role={role} online={online} itemTitle={itemTitle} onHome={onHome} />
         <div className="flex-1 min-h-0 flex overflow-hidden">
-          <DocCanvas trip={trip} days={days} role={role} online={online} totalCost={totalCost} headcount={headcount} />
+          <DocCanvas
+            trip={trip}
+            days={days}
+            role={role}
+            online={online}
+            totalCost={totalCost}
+            headcount={headcount}
+            totals={totals!}
+            expenses={expenses}
+          />
           <SidePeek trip={trip} days={days} role={role} />
         </div>
       </div>

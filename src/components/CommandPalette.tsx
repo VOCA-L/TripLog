@@ -3,7 +3,7 @@ import { useSession } from '../data/RepoContext';
 import type { Role, Trip } from '../data/types';
 import { CATEGORIES, canEdit } from '../data/types';
 import type { DayGroup } from '../hooks/useTripData';
-import { UNDATED } from '../hooks/useTripData';
+import { PREPAID, UNDATED } from '../hooks/useTripData';
 import { orderAtEnd } from '../lib/order';
 import { useUi } from '../state/ui';
 import { IconSearch } from './Icons';
@@ -78,7 +78,8 @@ export function CommandPalette({ trip, days, role, onHome }: { trip: Trip; days:
         onHome();
         break;
       case 'create': {
-        const day = days.find((d) => d.key === ui.activeDay) ?? days[0];
+        const real = days.filter((d) => d.key !== PREPAID);
+        const day = real.find((d) => d.key === ui.activeDay) ?? real[0];
         const id = await repo.addItem(me, trip.id, {
           date: day && day.key !== UNDATED ? day.key : null,
           order: orderAtEnd((day?.items ?? []).map((i) => i.order)),
@@ -95,6 +96,8 @@ export function CommandPalette({ trip, days, role, onHome }: { trip: Trip; days:
           place: null,
       cancelled: false,
       cancelReason: '',
+      prepaid: false,
+      participants: [],
         });
         ui.select(id, day?.key ?? UNDATED);
         if (!ui.peekOpen) ui.togglePeek();

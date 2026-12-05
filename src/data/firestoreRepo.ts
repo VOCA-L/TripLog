@@ -28,8 +28,9 @@ import {
   updateDoc,
   writeBatch,
 } from './meteredFirestore';
-import type { ErrorHandler, ItemDraft, ItemPatch, NewTripInput, Repo, TripPatch, WishDraft } from './repo';
+import type { ErrorHandler, ExpenseDraft, ItemDraft, ItemPatch, NewTripInput, Repo, TripPatch, WishDraft } from './repo';
 import type {
+  Expense,
   AccountStatus,
   AppConfig,
   Comment,
@@ -98,6 +99,8 @@ const toItem = (s: Snap): Item => {
     place: d.place ?? null,
     cancelled: d.cancelled ?? false,
     cancelReason: d.cancelReason ?? '',
+    prepaid: d.prepaid ?? false,
+    participants: d.participants ?? [],
     updatedBy: d.updatedBy ?? '',
     updatedAt: millis(d.updatedAt),
   };
@@ -162,6 +165,19 @@ const toAccount = (s: Snap): UserAccount => {
   };
 };
 
+const toExpense = (s: Snap): Expense => {
+  const d = data(s);
+  return {
+    id: s.id,
+    ownerUid: d.ownerUid,
+    title: d.title ?? '',
+    amount: d.amount ?? 0,
+    date: d.date ?? null,
+    memo: d.memo ?? '',
+    createdAt: millis(d.createdAt),
+  };
+};
+
 const logError = (onError?: ErrorHandler) => (err: Error) => {
   console.error('[firestore]', err);
   onError?.(err);
@@ -184,7 +200,7 @@ export class FirestoreRepo implements Repo {
   private tripRef(tripId: string) {
     return doc(this.db, 'trips', tripId);
   }
-  private sub(tripId: string, name: 'items' | 'wishlist' | 'presence') {
+  private sub(tripId: string, name: 'items' | 'wishlist' | 'presence' | 'expenses') {
     return collection(this.db, 'trips', tripId, name);
   }
 
@@ -235,6 +251,7 @@ export class FirestoreRepo implements Repo {
     }
     (await getDocs(this.sub(trip.id, 'wishlist'))).docs.forEach((d) => refs.push(d.ref));
     (await getDocs(this.sub(trip.id, 'presence'))).docs.forEach((d) => refs.push(d.ref));
+    (await getDocs(this.sub(trip.id, 'expenses'))).docs.forEach((d) => refs.push(d.ref));
     const invites = await getDocs(
       query(collection(this.db, 'invites'), where('tripId', '==', trip.id), where('managerUid', '==', trip.managerUid)),
     );
@@ -314,6 +331,28 @@ export class FirestoreRepo implements Repo {
     batch.delete(doc(this.sub(tripId, 'wishlist'), wish.id));
     await batch.commit();
     return itemRef.id;
+  }
+
+  // ---------------------------------------------------------------- Personal expenses
+  watchExpenses(tripId: string, cb: (e: Expense[]) => void, onError?: ErrorHandler) {
+    return onQuerySnapshot(
+      this.sub(tripId, 'expenses'),
+      `trips/${tripId}/expenses`,
+      (snap) => cb(snap.docs.map(toExpense).sort((a, b) => a.createdAt - b.createdAt)),
+      logError(onError),
+    );
+  }
+
+  async addExpense(me: Me, tripId: string, draft: ExpenseDraft) {
+    await setDoc(doc(this.sub(tripId, 'expenses')), { ...draft, ownerUid: me.uid, createdAt: serverTimestamp() });
+  }
+
+  async updateExpense(tripId: string, id: string, patch: Partial<ExpenseDraft>) {
+    await updateDoc(doc(this.sub(tripId, 'expenses'), id), patch);
+  }
+
+  async deleteExpense(tripId: string, id: string) {
+    await deleteDoc(doc(this.sub(tripId, 'expenses'), id));
   }
 
   // ---------------------------------------------------------------- Comments
@@ -574,6 +613,7 @@ export class FirestoreRepo implements Repo {
     }
     (await getDocs(this.sub(trip.id, 'wishlist'))).docs.forEach((d) => refs.push(d.ref));
     (await getDocs(this.sub(trip.id, 'presence'))).docs.forEach((d) => refs.push(d.ref));
+    (await getDocs(this.sub(trip.id, 'expenses'))).docs.forEach((d) => refs.push(d.ref));
     (await getDocs(query(collection(this.db, 'invites'), where('tripId', '==', trip.id)))).docs.forEach((d) =>
       refs.push(d.ref),
     );
