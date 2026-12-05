@@ -564,3 +564,60 @@ function ParticipantsRow({
     </div>
   );
 }
+
+// ---------------------------------------------------------------------------
+// Mobile: item details as a full-screen sheet, and the map as its own tab
+// ---------------------------------------------------------------------------
+
+export function MobileItemSheet({ trip, days, role }: Props) {
+  const ui = useUi();
+  const selected = days.flatMap((d) => d.items.map((item) => ({ day: d, item }))).find((r) => r.item.id === ui.selectedItemId);
+  if (!selected) return null;
+  return (
+    <div className="fixed inset-0 z-40 flex flex-col" style={{ backgroundColor: 'var(--bg-canvas)' }}>
+      <div className="h-12 shrink-0 flex items-center justify-between px-3" style={{ borderBottom: '1px solid var(--border)' }}>
+        <button onClick={() => ui.select(null)} className="px-2 py-1 rounded hover-bg text-[14px]" style={{ color: 'var(--text-secondary)' }}>
+          ← 닫기
+        </button>
+        <span className="text-[13px] font-medium truncate px-2">{selected.day.key === PREPAID ? '사전결제' : selected.day.short}</span>
+        <span className="w-14" />
+      </div>
+      <div className="flex-1 overflow-y-auto p-4 pb-10 space-y-5">
+        <Inspector key={selected.item.id} trip={trip} day={selected.day} item={selected.item} days={days} role={role} />
+      </div>
+    </div>
+  );
+}
+
+export function MobileMapView({ days }: { days: DayGroup[] }) {
+  const ui = useUi();
+  const realDays = days.filter((d) => d.key !== PREPAID);
+  const day = realDays.find((d) => d.key === ui.activeDay) ?? realDays[0];
+  const [h, setH] = useState(() => Math.max(300, window.innerHeight - 44 - 56 - 52));
+  useEffect(() => {
+    const on = () => setH(Math.max(300, window.innerHeight - 44 - 56 - 52));
+    window.addEventListener('resize', on);
+    return () => window.removeEventListener('resize', on);
+  }, []);
+  return (
+    <div className="flex-1 min-h-0 flex flex-col">
+      <div className="h-[52px] shrink-0 flex items-center gap-1.5 px-3 overflow-x-auto" style={{ borderBottom: '1px solid var(--border)' }}>
+        {realDays.map((d) => (
+          <button
+            key={d.key}
+            onClick={() => ui.setActiveDay(d.key)}
+            className="shrink-0 text-[12.5px] px-3 py-1 rounded-full"
+            style={{
+              border: `1px solid ${d.key === day?.key ? 'var(--accent)' : 'var(--border)'}`,
+              color: d.key === day?.key ? 'var(--accent)' : 'var(--text-secondary)',
+              backgroundColor: d.key === day?.key ? 'var(--accent-soft)' : 'transparent',
+            }}
+          >
+            {d.short}
+          </button>
+        ))}
+      </div>
+      <RouteMap day={day} selectedId={ui.selectedItemId} onPick={(id) => ui.select(id, day?.key)} height={h} />
+    </div>
+  );
+}

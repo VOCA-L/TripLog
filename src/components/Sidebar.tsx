@@ -19,9 +19,11 @@ interface Props {
   headcount: number;
   myTotal: number;
   onHome: () => void;
+  /** Mobile: shown as a slide-in drawer over the page. */
+  mobile?: boolean;
 }
 
-export function Sidebar({ trip, days, wishes, role, totalCost, headcount, myTotal, onHome }: Props) {
+export function Sidebar({ trip, days, wishes, role, totalCost, headcount, myTotal, onHome, mobile }: Props) {
   const { repo, me } = useSession();
   const ui = useUi();
   const editable = canEdit(role);
@@ -34,6 +36,7 @@ export function Sidebar({ trip, days, wishes, role, totalCost, headcount, myTota
   const goDay = (key: string) => {
     ui.setActiveDay(key);
     if (ui.dbView !== 'timeline') ui.setDbView('timeline');
+    if (mobile) ui.setMobileMap(false);
     requestAnimationFrame(() =>
       document.getElementById(`section-${key}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
     );
@@ -76,12 +79,33 @@ export function Sidebar({ trip, days, wishes, role, totalCost, headcount, myTota
   };
 
   return (
+    <>
+    {mobile && ui.mobileMenuOpen && (
+      <div className="fixed inset-0 z-40" style={{ backgroundColor: 'rgba(15,15,15,0.35)' }} onClick={() => ui.setMobileMenu(false)} />
+    )}
     <aside
-      className="shrink-0 flex flex-col overflow-hidden transition-all duration-200"
-      style={{
-        width: ui.sidebarOpen ? 240 : 0,
-        backgroundColor: 'var(--bg-sidebar)',
-        borderRight: ui.sidebarOpen ? '1px solid var(--border)' : '0',
+      className={
+        mobile
+          ? 'fixed top-0 bottom-0 left-0 z-50 flex flex-col overflow-hidden transition-transform duration-200'
+          : 'shrink-0 flex flex-col overflow-hidden transition-all duration-200'
+      }
+      style={
+        mobile
+          ? {
+              width: 280,
+              transform: ui.mobileMenuOpen ? 'translateX(0)' : 'translateX(-100%)',
+              backgroundColor: 'var(--bg-sidebar)',
+              borderRight: '1px solid var(--border)',
+            }
+          : {
+              width: ui.sidebarOpen ? 240 : 0,
+              backgroundColor: 'var(--bg-sidebar)',
+              borderRight: ui.sidebarOpen ? '1px solid var(--border)' : '0',
+            }
+      }
+      onClick={(e) => {
+        // On mobile, picking a day or adding from the wishlist closes the drawer.
+        if (mobile && (e.target as HTMLElement).closest('nav button')) ui.setMobileMenu(false);
       }}
     >
       <div className="h-11 px-3 flex items-center justify-between shrink-0">
@@ -104,7 +128,7 @@ export function Sidebar({ trip, days, wishes, role, totalCost, headcount, myTota
           </button>
           <button
             title="사이드바 접기"
-            onClick={() => ui.setSidebar(false)}
+            onClick={() => (mobile ? ui.setMobileMenu(false) : ui.setSidebar(false))}
             className="p-1 rounded hover-bg"
             style={{ color: 'var(--text-muted)' }}
           >
@@ -113,7 +137,7 @@ export function Sidebar({ trip, days, wishes, role, totalCost, headcount, myTota
         </div>
       </div>
 
-      <div className="px-2 pb-2">
+      <div className={`px-2 pb-2 ${mobile ? 'hidden' : ''}`}>
         <button
           onClick={() => ui.setCmd(true)}
           className="w-full flex items-center justify-between px-2 py-1.5 rounded-md text-[13px] hover-bg"
@@ -271,5 +295,6 @@ export function Sidebar({ trip, days, wishes, role, totalCost, headcount, myTota
         </div>
       </div>
     </aside>
+    </>
   );
 }

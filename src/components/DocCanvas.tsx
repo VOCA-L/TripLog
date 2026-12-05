@@ -36,7 +36,7 @@ function PropRow({ icon, label, children }: { icon: React.ReactNode; label: stri
   );
 }
 
-export function DocCanvas({ trip, days, role, online, totalCost, headcount, totals, expenses }: Props) {
+export function DocCanvas({ trip, days, role, online, totalCost, headcount, totals, expenses, mobile }: Props & { mobile?: boolean }) {
   const { repo, me } = useSession();
   const ui = useUi();
   const editable = canEdit(role);
@@ -55,7 +55,10 @@ export function DocCanvas({ trip, days, role, online, totalCost, headcount, tota
   const perPerson = Math.round(totals.sharedTotal / Math.max(1, headcount));
 
   return (
-    <main className="flex-1 min-w-0 overflow-y-auto px-6 sm:px-12 py-10" style={{ backgroundColor: 'var(--bg-canvas)' }}>
+    <main
+      className={`flex-1 min-w-0 overflow-y-auto ${mobile ? 'px-4 pt-4 pb-24' : 'px-6 sm:px-12 py-10'}`}
+      style={{ backgroundColor: 'var(--bg-canvas)' }}
+    >
       <div className="max-w-[780px] mx-auto">
         <div className="mb-6">
           <input
@@ -198,7 +201,9 @@ export function DocCanvas({ trip, days, role, online, totalCost, headcount, tota
               ['table', '예산 표', <IconTable key="t" />],
               ['personal', '개인 소비 내역', <IconUsers key="p" size={14} />],
             ] as const
-          ).map(([key, label, icon]) => {
+          )
+            .filter(() => !mobile)
+            .map(([key, label, icon]) => {
             const active = ui.dbView === key;
             return (
               <button

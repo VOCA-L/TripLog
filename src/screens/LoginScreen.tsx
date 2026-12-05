@@ -1,10 +1,15 @@
-import { useState } from 'react';
-import { cancelSignIn, LoginCancelled, signInWithGoogle } from '../lib/auth';
+import { useEffect, useState } from 'react';
+import { cancelSignIn, finishRedirectSignIn, LoginCancelled, signInWithGoogle } from '../lib/auth';
 import { isTauri } from '../lib/env';
 
 export function LoginScreen() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+
+  // Coming back from a redirect sign-in on a phone: show what went wrong, if anything.
+  useEffect(() => {
+    void finishRedirectSignIn().then((m) => m && setErr(m));
+  }, []);
 
   const login = async () => {
     setBusy(true);

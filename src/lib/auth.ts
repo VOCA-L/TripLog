@@ -3,11 +3,14 @@ import {
   onAuthStateChanged,
   signInWithCredential,
   signInWithPopup,
+  signInWithRedirect,
+  getRedirectResult,
   signOut as fbSignOut,
   type User,
 } from 'firebase/auth';
 import { firebaseAuth } from './firebase';
 import { isTauri } from './env';
+import { isPhoneBrowser } from '../hooks/useIsMobile';
 import type { Me } from '../data/types';
 
 const SCOPES = ['openid', 'email', 'profile'];
@@ -40,7 +43,16 @@ export async function signInWithGoogle(): Promise<void> {
   if (!isTauri()) {
     const provider = new GoogleAuthProvider();
     provider.setCustomParameters({ prompt: 'select_account' });
-    await signInWithPopup(firebaseAuth(), provider);
+    try {
+      await signInWithPopup(firebaseAuth(), provider);
+    } catch (e) {
+      // Phone browsers sometimes block the popup: fall back to a full-page redirect.
+      if (isPhoneBrowser() && /popup-blocked|operation-not-supported/.test(String((e as Error).message))) {
+        await signInWithRedirect(firebaseAuth(), provider);
+        return;
+      }
+      throw e;
+    }
     return;
   }
   const { idToken, accessToken } = await desktopGoogleLogin();
@@ -159,5 +171,16 @@ async function desktopGoogleLogin(): Promise<{ idToken: string; accessToken: str
     cancelPending = null;
     unlisten?.();
     cancel(port).catch(() => undefined);
+  }
+}
+
+/** After a redirect sign-in, surfaces any error (the user itself arrives via onAuthStateChanged). */
+export async function finishRedirectSignIn(): Promise<string | null> {
+  if (isTauri()) return null;
+  try {
+    await getRedirectResult(firebaseAuth());
+    return null;
+  } catch (e) {
+    return (e as Error).message;
   }
 }

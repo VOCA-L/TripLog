@@ -13,7 +13,7 @@ interface Props {
   onHome: () => void;
 }
 
-export function TopBar({ trip, role, online, itemTitle, onHome }: Props) {
+export function TopBar({ trip, role, online, itemTitle, onHome, mobile }: Props & { mobile?: boolean }) {
   const { me, demo } = useSession();
   const ui = useUi();
   const myColor = trip.members[me.uid]?.color ?? 0;
@@ -24,10 +24,10 @@ export function TopBar({ trip, role, online, itemTitle, onHome }: Props) {
       style={{ backgroundColor: 'var(--bg-canvas)', borderBottom: '1px solid var(--border)' }}
     >
       <div className="flex items-center gap-1.5 min-w-0 text-[13px]">
-        {!ui.sidebarOpen && (
+        {(mobile || !ui.sidebarOpen) && (
           <button
-            title="사이드바 펼치기"
-            onClick={() => ui.setSidebar(true)}
+            title={mobile ? '일정 목록 · 후보지' : '사이드바 펼치기'}
+            onClick={() => (mobile ? ui.setMobileMenu(true) : ui.setSidebar(true))}
             className="p-1.5 rounded hover-bg"
             style={{ color: 'var(--text-secondary)' }}
           >
@@ -40,9 +40,10 @@ export function TopBar({ trip, role, online, itemTitle, onHome }: Props) {
           className="flex items-center gap-1 px-1.5 py-0.5 rounded hover-bg"
           style={{ color: 'var(--text-secondary)' }}
         >
-          <span aria-hidden>←</span> 내 여행
+          <span aria-hidden>←</span>
+          {!mobile && ' 내 여행'}
         </button>
-        <span style={{ color: 'var(--text-muted)' }}>/</span>
+        {!mobile && <span style={{ color: 'var(--text-muted)' }}>/</span>}
         <span className="px-1.5 py-0.5 rounded font-medium truncate">
           {trip.emoji} {trip.title || '제목 없음'}
         </span>
@@ -51,7 +52,7 @@ export function TopBar({ trip, role, online, itemTitle, onHome }: Props) {
             <RolePill role={role} />
           </span>
         )}
-        {demo && (
+        {demo && !mobile && (
           <span
             className="ml-1 text-[11px] px-1.5 py-0.5 rounded"
             style={{ backgroundColor: 'var(--pill-amber-bg)', color: 'var(--pill-amber-text)' }}
@@ -85,7 +86,7 @@ export function TopBar({ trip, role, online, itemTitle, onHome }: Props) {
           className="px-2 py-1 rounded text-[13px] font-medium hover-bg"
           title={role === 'manager' ? '멤버 초대, 역할 변경, 내보내기, 여행 삭제 (Manager 전용)' : '이 여행의 멤버 보기'}
         >
-          {role === 'manager' ? '⚙ 여행 관리' : '👥 멤버'}
+          {mobile ? (role === 'manager' ? '⚙' : '👥') : role === 'manager' ? '⚙ 여행 관리' : '👥 멤버'}
         </button>
         <button
           title="라이트/다크 모드 전환"
@@ -95,14 +96,14 @@ export function TopBar({ trip, role, online, itemTitle, onHome }: Props) {
         >
           {ui.theme === 'light' ? <IconMoon /> : <IconSun />}
         </button>
-        <button
+        {!mobile && <button
           title="사이드 피크 패널 토글"
           onClick={ui.togglePeek}
           className="p-1.5 rounded hover-bg"
           style={{ color: 'var(--text-secondary)' }}
         >
           <IconPanel />
-        </button>
+        </button>}
       </div>
     </header>
   );

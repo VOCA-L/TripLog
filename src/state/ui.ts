@@ -21,6 +21,9 @@ interface UiState {
   mapStyle: MapStyle;
   /** Show schedule times in the destination's time or Korea time. */
   timeView: TimeView;
+  /** Mobile: drawer menu (day list, wishlist) and the map tab. */
+  mobileMenuOpen: boolean;
+  mobileMap: boolean;
   mapHeight: number;
   dbView: DbView;
   /** Selected schedule day (ISO date or 'undated'). */
@@ -38,6 +41,8 @@ interface UiState {
   setPeekWidth: (w: number) => void;
   setMapStyle: (s: MapStyle) => void;
   setTimeView: (v: TimeView) => void;
+  setMobileMenu: (open: boolean) => void;
+  setMobileMap: (on: boolean) => void;
   setMapHeight: (h: number) => void;
   setDbView: (v: DbView) => void;
   select: (itemId: string | null, day?: string | null) => void;
@@ -82,6 +87,8 @@ export const useUi = create<UiState>((set, get) => ({
   peekWidth: load('triplog.peekWidth', 440),
   mapStyle: load<MapStyle>('triplog.mapStyle', 'color'),
   timeView: load<TimeView>('triplog.timeView', 'local'),
+  mobileMenuOpen: false,
+  mobileMap: false,
   mapHeight: load('triplog.mapHeight', 360),
   dbView: 'timeline',
   activeDay: null,
@@ -111,6 +118,8 @@ export const useUi = create<UiState>((set, get) => ({
     save('triplog.peekWidth', peekWidth);
     set({ peekWidth });
   },
+  setMobileMenu: (mobileMenuOpen) => set({ mobileMenuOpen }),
+  setMobileMap: (mobileMap) => set({ mobileMap }),
   setTimeView: (timeView) => {
     save('triplog.timeView', timeView);
     set({ timeView });
@@ -136,5 +145,6 @@ export const useUi = create<UiState>((set, get) => ({
     set({ toasts: [...get().toasts, { id, text }] });
     setTimeout(() => set({ toasts: get().toasts.filter((t) => t.id !== id) }), 2200);
   },
-  resetTripView: () => set({ selectedItemId: null, activeDay: null, dbView: 'timeline', cmdOpen: false, shareOpen: false }),
+  resetTripView: () =>
+    set({ selectedItemId: null, activeDay: null, dbView: 'timeline', cmdOpen: false, shareOpen: false, mobileMap: false, mobileMenuOpen: false }),
 }));

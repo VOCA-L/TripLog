@@ -322,7 +322,7 @@ function Block({ item, trip, selected, editor, editable, dragging, hint, showKor
       )}
 
       <div
-        className="drag-grip mt-0.5 shrink-0 px-0.5"
+        className="drag-grip mt-0.5 shrink-0 px-0.5 hidden md:block"
         style={{ color: 'var(--text-muted)', cursor: editable ? 'grab' : 'default', visibility: editable ? undefined : 'hidden' }}
         title="드래그하여 이동"
       >
@@ -339,14 +339,25 @@ function Block({ item, trip, selected, editor, editable, dragging, hint, showKor
         <div className="flex items-center gap-1.5">
           <span className="text-[13px] shrink-0">{cat.emoji}</span>
           <span className={`text-[14px] font-medium truncate ${item.cancelled ? 'line-through' : ''}`}>{item.title || '제목 없음'}</span>
-          {item.cancelled ? <Pill tone="red">취소됨</Pill> : <StatusPill status={item.status} />}
+          <span className="hidden md:inline-flex">
+            {item.cancelled ? <Pill tone="red">취소됨</Pill> : <StatusPill status={item.status} />}
+          </span>
         </div>
         <div className="text-[12.5px] truncate mt-0.5 pl-5" style={{ color: 'var(--text-secondary)' }}>
           {item.cancelled ? `취소 사유: ${item.cancelReason || '없음'}` : item.memo || '메모 없음'}
         </div>
+        {/* Phone: status, cost and assignee on one line under the title */}
+        <div className="md:hidden flex items-center gap-2 mt-1 pl-5 text-[11.5px]">
+          {item.cancelled ? <Pill tone="red">취소됨</Pill> : <StatusPill status={item.status} />}
+          <span className={`tabular-nums ${item.cancelled ? 'line-through' : ''}`} style={{ color: 'var(--text-secondary)' }}>
+            {formatKRW(item.cost)}
+          </span>
+          {item.commentCount > 0 && <span style={{ color: 'var(--text-muted)' }}>💬 {item.commentCount}</span>}
+          {assignee && <Avatar name={assignee.name} color={assignee.color} size={16} />}
+        </div>
       </div>
 
-      <div className="shrink-0 flex flex-col items-end gap-1">
+      <div className="shrink-0 hidden md:flex flex-col items-end gap-1">
         <div className={`flex items-center gap-2.5 ${editor ? 'mt-4' : ''}`}>
         {item.commentCount > 0 && (
           <span className="text-[11px] tabular-nums" style={{ color: 'var(--text-muted)' }}>
@@ -392,11 +403,15 @@ function TimeCell({ item, tz, showKorea, onToggle }: { item: Item; tz: string; s
         onToggle();
       }}
       title={onToggle ? (showKorea ? '한국 시간 · 누르면 현지 시간' : '현지 시간 · 누르면 한국 시간') : undefined}
-      className={`w-[92px] shrink-0 text-[12px] tabular-nums pt-0.5 rounded ${onToggle ? 'cursor-pointer hover-bg -ml-1 pl-1' : ''}`}
+      className={`w-[52px] md:w-[92px] shrink-0 text-[12px] tabular-nums pt-0.5 rounded ${onToggle ? 'cursor-pointer hover-bg -ml-1 pl-1' : ''}`}
       style={{ color: 'var(--text-muted)' }}
     >
       <div className={item.cancelled ? 'line-through' : ''}>
-        {start} - {end}
+        {start}
+        <span className="hidden md:inline"> - </span>
+        <br className="md:hidden" />
+        <span className="md:hidden" style={{ opacity: 0.7 }}>~</span>
+        {end}
       </div>
       {onToggle && (
         <div className="text-[10px] mt-0.5" style={{ color: showKorea ? 'var(--accent)' : 'var(--text-muted)' }}>
@@ -412,7 +427,7 @@ function ParticipantsCell({ item, trip }: { item: Item; trip: Trip }) {
   const people = prepaidParticipants(trip, item);
   const each = Math.round((Number(item.cost) || 0) / Math.max(1, people.length));
   return (
-    <div className="w-[92px] shrink-0 pt-0.5" title={people.map((u) => trip.members[u]?.name ?? '?').join(', ')}>
+    <div className="w-[64px] md:w-[92px] shrink-0 pt-0.5" title={people.map((u) => trip.members[u]?.name ?? '?').join(', ')}>
       <div className="flex -space-x-1">
         {people.slice(0, 5).map((u) => {
           const m = trip.members[u];

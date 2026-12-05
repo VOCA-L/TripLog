@@ -2,11 +2,12 @@ import { useEffect, useMemo } from 'react';
 import { CommandPalette } from '../components/CommandPalette';
 import { DocCanvas } from '../components/DocCanvas';
 import { ShareModal } from '../components/ShareModal';
-import { SidePeek } from '../components/SidePeek';
+import { MobileItemSheet, MobileMapView, SidePeek } from '../components/SidePeek';
 import { Sidebar } from '../components/Sidebar';
 import { TopBar } from '../components/TopBar';
 import { useSession } from '../data/RepoContext';
 import { useTripData } from '../hooks/useTripData';
+import { useIsMobile } from '../hooks/useIsMobile';
 import { computeTotals } from '../lib/split';
 import { useUi } from '../state/ui';
 
@@ -16,6 +17,7 @@ export function TripWorkspace({ tripId, onHome }: { tripId: string; onHome: () =
   const { repo, me } = useSession();
   const ui = useUi();
   const { trip, items, days, wishes, expenses, online, role, error } = useTripData(tripId);
+  const isMobile = useIsMobile();
 
   useEffect(() => {
     ui.resetTripView();
@@ -95,6 +97,79 @@ export function TripWorkspace({ tripId, onHome }: { tripId: string; onHome: () =
   }
 
   const headcount = trip.headcount ?? trip.memberUids.length;
+
+  if (isMobile) {
+    const tabs = [
+      ['timeline', '일정', '🗓'],
+      ['table', '예산', '💰'],
+      ['personal', '개인 소비', '👤'],
+      ['map', '지도', '🗺'],
+    ] as const;
+    const current = ui.mobileMap ? 'map' : ui.dbView;
+    return (
+      <div className="flex flex-col h-[100dvh] w-screen overflow-hidden">
+        <TopBar trip={trip} role={role} online={online} itemTitle={itemTitle} onHome={onHome} mobile />
+        <Sidebar
+          trip={trip}
+          days={days}
+          wishes={wishes}
+          role={role}
+          totalCost={totalCost}
+          headcount={headcount}
+          myTotal={totals?.byPerson.get(me.uid)?.total ?? 0}
+          onHome={onHome}
+          mobile
+        />
+        {ui.mobileMap ? (
+          <MobileMapView days={days} />
+        ) : (
+          <DocCanvas
+            trip={trip}
+            days={days}
+            role={role}
+            online={online}
+            totalCost={totalCost}
+            headcount={headcount}
+            totals={totals!}
+            expenses={expenses}
+            mobile
+          />
+        )}
+        {/* Bottom tab bar */}
+        <nav
+          className="fixed bottom-0 left-0 right-0 z-30 grid grid-cols-4"
+          style={{
+            backgroundColor: 'var(--bg-canvas)',
+            borderTop: '1px solid var(--border)',
+            paddingBottom: 'env(safe-area-inset-bottom)',
+          }}
+        >
+          {tabs.map(([key, label, icon]) => {
+            const active = current === key;
+            return (
+              <button
+                key={key}
+                onClick={() => {
+                  if (key === 'map') ui.setMobileMap(true);
+                  else {
+                    ui.setMobileMap(false);
+                    ui.setDbView(key);
+                  }
+                }}
+                className="h-14 flex flex-col items-center justify-center gap-0.5 text-[11px]"
+                style={{ color: active ? 'var(--accent)' : 'var(--text-muted)', fontWeight: active ? 600 : 400 }}
+              >
+                <span className="text-[18px] leading-none">{icon}</span>
+                {label}
+              </button>
+            );
+          })}
+        </nav>
+        <MobileItemSheet trip={trip} days={days} role={role} />
+        <ShareModal trip={trip} role={role} onLeft={onHome} />
+      </div>
+    );
+  }
 
   return (
     <div className="flex h-screen w-screen">
