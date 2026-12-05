@@ -14,7 +14,7 @@
     "test:rules": "firebase emulators:exec --only firestore --project demo-triplog \"node scripts/rules-test.mjs\"",
     "release:copy": "node scripts/copy-release.mjs",
     "release": "node scripts/release.mjs",
-    "deploy:web": "vite build && firebase deploy --only hosting"
+    "deploy:web": "node scripts/build-web.mjs && firebase deploy --only hosting"
   },
   "dependencies": {
     "@fabianlars/tauri-plugin-oauth": "^2.0.0",
