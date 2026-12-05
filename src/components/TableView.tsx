@@ -15,7 +15,47 @@ export function TableView({ trip, days }: { trip: Trip; days: DayGroup[] }) {
 
   return (
     <div className="space-y-3">
-      <div className="overflow-x-auto rounded-md" style={{ border: '1px solid var(--border)' }}>
+      {/* Phone: one card per row, so titles never break into a vertical column */}
+      <div className="md:hidden rounded-md overflow-hidden" style={{ border: '1px solid var(--border)' }}>
+        {rows.length === 0 && (
+          <div className="py-6 text-center text-[12.5px]" style={{ color: 'var(--text-muted)' }}>
+            아직 일정이 없습니다.
+          </div>
+        )}
+        {rows.map(({ day, item }, i) => {
+          const assignee = item.assigneeUid ? trip.members[item.assigneeUid]?.name : undefined;
+          return (
+            <button
+              key={item.id}
+              onClick={() => ui.select(item.id, day.key)}
+              className="w-full text-left flex items-start gap-3 px-3 py-2.5 hover-bg"
+              style={{ borderTop: i ? '1px solid var(--border)' : undefined }}
+            >
+              <div className="flex-1 min-w-0">
+                <div className={`text-[13.5px] font-medium leading-snug ${item.cancelled ? 'line-through opacity-60' : ''}`}>
+                  {CATEGORIES[item.category]?.emoji} {item.title || '제목 없음'}
+                </div>
+                <div className="flex items-center flex-wrap gap-x-2 gap-y-1 mt-1 text-[11.5px]" style={{ color: 'var(--text-muted)' }}>
+                  <span>{day.short}</span>
+                  {item.cancelled ? <Pill tone="red">취소됨</Pill> : <StatusPill status={item.status} />}
+                  {assignee && <span>· {assignee}</span>}
+                </div>
+              </div>
+              <div className={`shrink-0 text-[13.5px] font-semibold tabular-nums pt-0.5 ${item.cancelled ? 'line-through opacity-50' : ''}`}>
+                {formatKRW(item.cost)}
+              </div>
+            </button>
+          );
+        })}
+        <div className="flex items-center justify-between px-3 py-2.5" style={{ backgroundColor: 'var(--bg-sidebar)', borderTop: '1px solid var(--border)' }}>
+          <span className="text-[12px] font-medium" style={{ color: 'var(--text-muted)' }}>
+            합계 (총 {rows.length}건)
+          </span>
+          <span className="text-[14px] font-bold tabular-nums">{formatKRW(total)}</span>
+        </div>
+      </div>
+
+      <div className="hidden md:block overflow-x-auto rounded-md" style={{ border: '1px solid var(--border)' }}>
         <table className="w-full text-left border-collapse text-[13px]">
           <thead>
             <tr style={{ backgroundColor: 'var(--bg-sidebar)', color: 'var(--text-muted)', borderBottom: '1px solid var(--border)' }}>

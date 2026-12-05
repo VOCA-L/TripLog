@@ -36,7 +36,37 @@ export function PersonalView({ trip, days, totals, expenses }: Props) {
         일정에 있는 비용은 모두 <b>공용</b>으로 나누고, 여기에는 각자 쓴 <b>개인 소비</b>만 적어요.
         이름을 누르면 그 사람의 내역을 볼 수 있고, 자기 내역만 추가·수정할 수 있어요.
       </p>
-      <div className="rounded-md overflow-hidden" style={{ border: '1px solid var(--border)' }}>
+      {/* Phone: one card per member */}
+      <div className="md:hidden rounded-md overflow-hidden" style={{ border: '1px solid var(--border)' }}>
+        {members.map((uid, i) => {
+          const m = trip.members[uid];
+          const p = totals.byPerson.get(uid);
+          if (!m || !p) return null;
+          return (
+            <button
+              key={uid}
+              onClick={() => setWho(uid)}
+              className="w-full text-left px-3 py-2.5 hover-bg"
+              style={{ borderTop: i ? '1px solid var(--border)' : undefined }}
+            >
+              <div className="flex items-center gap-2">
+                <Avatar name={m.name} color={m.color} size={22} />
+                <span className="font-medium text-[13.5px] flex-1 min-w-0 truncate">
+                  {m.name}
+                  {uid === me.uid && <span className="text-[11px] font-normal" style={{ color: 'var(--text-muted)' }}> (나)</span>}
+                </span>
+                <span className="text-[14px] font-bold tabular-nums">{formatKRW(p.total)}</span>
+                <span style={{ color: 'var(--text-muted)' }}>›</span>
+              </div>
+              <div className="mt-1 pl-[30px] text-[11.5px] tabular-nums" style={{ color: 'var(--text-muted)' }}>
+                공용 {formatKRW(p.shared)} · 사전결제 {formatKRW(p.prepaid)} · 개인 +{formatKRW(p.personal)}
+              </div>
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="hidden md:block rounded-md overflow-hidden" style={{ border: '1px solid var(--border)' }}>
         <table className="w-full text-[13px] border-collapse">
           <thead>
             <tr style={{ backgroundColor: 'var(--bg-sidebar)', color: 'var(--text-muted)', borderBottom: '1px solid var(--border)' }}>

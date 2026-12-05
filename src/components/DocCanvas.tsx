@@ -27,7 +27,7 @@ interface Props {
 function PropRow({ icon, label, children }: { icon: React.ReactNode; label: string; children: React.ReactNode }) {
   return (
     <div className="flex items-center py-1 min-h-[30px]">
-      <div className="w-32 shrink-0 flex items-center gap-2" style={{ color: 'var(--text-muted)' }}>
+      <div className="w-[88px] md:w-32 shrink-0 flex items-center gap-2" style={{ color: 'var(--text-muted)' }}>
         {icon}
         <span>{label}</span>
       </div>
